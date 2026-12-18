@@ -279,7 +279,10 @@ select is(
 -- Old callers (no p_photo_details): officer B
 -- ---------------------------------------------------------------------------
 
+-- login_as calls custom_access_token_hook, which authenticated can't execute.
+set local role postgres;
 select pg_temp.login_as('00000000-0000-0000-0000-0000000021b1');
+set local role authenticated;
 
 select is(
   (public.submit_incident(

@@ -73,7 +73,18 @@ export type AnalyzePhotoRequest = z.infer<typeof analyzePhotoRequestSchema>;
 // ---------------------------------------------------------------------------
 
 const oneLine = (s: string) => s.replace(/\s+/g, ' ').trim();
-const cut = (s: string, max: number) => (s.length > max ? s.slice(0, max).trimEnd() : s);
+/**
+ * At most `max` UTF-16 code units (the length the DB and the limits count).
+ * Never ends on half of a surrogate pair: an emoji at the boundary is dropped
+ * whole, so the result is always valid Unicode.
+ */
+const cut = (s: string, max: number) => {
+  if (s.length <= max) return s;
+  let end = max;
+  const last = s.charCodeAt(end - 1);
+  if (last >= 0xd800 && last <= 0xdbff) end -= 1; // high surrogate cut from its low half
+  return s.slice(0, end).trimEnd();
+};
 
 function textList(maxItems: number, maxLength: number, normalize: (s: string) => string) {
   return z.array(z.string()).transform((items) => {

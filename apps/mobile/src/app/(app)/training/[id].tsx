@@ -223,9 +223,7 @@ function Lesson({ id, userId }: { id: string; userId: string }) {
               {lesson.assessment
                 ? 'Read every page to unlock the quiz. '
                 : 'Read every page to complete this lesson. '}
-              {unread.length === 1
-                ? `Page ${unread[0]} isn’t read yet.`
-                : `Pages ${unread.join(', ')} aren’t read yet.`}{' '}
+              {unreadSummary(unread)}{' '}
               A page counts after a couple of seconds on screen.
             </Text>
             {nextUnread !== undefined && nextUnread !== page ? (
@@ -240,6 +238,29 @@ function Lesson({ id, userId }: { id: string; userId: string }) {
       </View>
     </View>
   );
+}
+
+// Most ranges listed in the footer; the rest become a count, so a 500-page
+// lesson can't fill the screen and push the page and buttons out of view.
+const MAX_UNREAD_RANGES = 4;
+
+/** "Pages 2, 5–9 and 40 more aren’t read yet." Pages are sorted ascending. */
+function unreadSummary(unread: number[]): string {
+  if (unread.length === 0) return '';
+  if (unread.length === 1) return `Page ${unread[0]} isn’t read yet.`;
+  const ranges: [number, number][] = [];
+  for (const p of unread) {
+    const last = ranges[ranges.length - 1];
+    if (last && p === last[1] + 1) last[1] = p;
+    else ranges.push([p, p]);
+  }
+  const shown = ranges.slice(0, MAX_UNREAD_RANGES);
+  const listed = shown.map(([a, b]) => (a === b ? `${a}` : `${a}–${b}`)).join(', ');
+  const shownPages = shown.reduce((n, [a, b]) => n + b - a + 1, 0);
+  const rest = unread.length - shownPages;
+  return rest > 0
+    ? `Pages ${listed} and ${rest} more aren’t read yet.`
+    : `Pages ${listed} aren’t read yet.`;
 }
 
 function PageButton({

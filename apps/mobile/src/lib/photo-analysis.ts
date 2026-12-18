@@ -155,29 +155,54 @@ export function confirmedDetails(photo: LocalPhoto, path: string): PhotoDetails 
     damage: kept('damage') ? ai.values.damage : null,
     people_count: kept('people_count') ? ai.values.people_count : null,
     ai_assisted: true,
-    ai_edited: PHOTO_AI_FIELDS.some((f) => ai.decisions[f] === 'edited'),
+    // From the values, not the decision labels: an edit survives Dismiss -> Undo -> Accept.
+    ai_edited: PHOTO_AI_FIELDS.some((f) => kept(f) && fieldEdited(ai, f)),
   });
   // Invalid local data never blocks the report: it is sent without the details.
   return parsed.success ? parsed.data : null;
 }
 
+/**
+ * Whether the officer's value for a field differs from what the AI suggested.
+ * The value is the source of truth for edit provenance; the decision label
+ * only says whether the field is kept.
+ */
+export function fieldEdited(ai: LocalPhotoAi, field: PhotoAiField): boolean {
+  // No suggestion to compare with (shouldn't happen once done): trust the label.
+  if (!ai.suggestion) return ai.decisions[field] === 'edited';
+  const original = valuesFromSuggestion(ai.suggestion)[field];
+  return JSON.stringify(ai.values[field]) !== JSON.stringify(original);
+}
+
+/** Keeping a field = 'edited' if its value differs from the suggestion, else 'accepted'. */
+function keptDecision(ai: LocalPhotoAi, field: PhotoAiField): PhotoAiDecision {
+  return fieldEdited(ai, field) ? 'edited' : 'accepted';
+}
+
 /** Accept every field the officer hasn't decided on yet. */
 export function acceptAll(ai: LocalPhotoAi): LocalPhotoAi {
   const decisions = { ...ai.decisions };
-  for (const f of PHOTO_AI_FIELDS) if (!decisions[f]) decisions[f] = 'accepted';
+  for (const f of PHOTO_AI_FIELDS) if (!decisions[f]) decisions[f] = keptDecision(ai, f);
   return { ...ai, decisions };
 }
 
+/**
+ * Record the officer's choice for a field (null = undecided again). 'accepted'
+ * and 'edited' both mean "keep it": which of the two is stored follows the
+ * value, so Dismiss -> Undo -> Accept on an edited field still says Edited.
+ */
 export function decide(
   ai: LocalPhotoAi,
   field: PhotoAiField,
   decision: PhotoAiDecision | null,
   values?: Partial<PhotoAiValues>,
 ): LocalPhotoAi {
+  const next: LocalPhotoAi = { ...ai, values: { ...ai.values, ...values } };
   const decisions = { ...ai.decisions };
-  if (decision) decisions[field] = decision;
+  if (decision === 'dismissed') decisions[field] = 'dismissed';
+  else if (decision) decisions[field] = keptDecision(next, field);
   else delete decisions[field];
-  return { ...ai, decisions, values: { ...ai.values, ...values } };
+  return { ...next, decisions };
 }
 
 // ---------------------------------------------------------------------------

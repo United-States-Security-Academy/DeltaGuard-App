@@ -203,13 +203,8 @@ function FieldRow({
     if (draft === null) return;
     const result = fromDraft(field, draft);
     if (!result.ok) return setError(result.error);
-    const before = toDraft(field, ai.values);
-    const after = toDraft(field, { ...ai.values, ...result.values });
-    // Saved unchanged = accepted as suggested.
-    const changed = after !== before || decision === 'edited';
-    onChange((current) =>
-      decide(current, field, changed ? 'edited' : 'accepted', result.values),
-    );
+    // decide() labels it Edited or Accepted by comparing with the suggestion.
+    onChange((current) => decide(current, field, 'accepted', result.values));
     setDraft(null);
     setError(null);
   }
