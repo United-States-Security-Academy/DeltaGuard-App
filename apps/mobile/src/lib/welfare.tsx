@@ -295,9 +295,20 @@ export function WelfareProvider({ userId, children }: { userId: string; children
   const answeredHere = next ? local.answered[next.id] !== undefined : false;
   useEffect(() => {
     if (!next || answeredHere) return;
-    const ms = Date.parse(next.scheduledAt) - Date.now();
-    const timer = setTimeout(() => setDueId(next.id), Math.max(0, Math.min(ms, 2 ** 31 - 1)));
-    return () => clearTimeout(timer);
+    const at = Date.parse(next.scheduledAt);
+    const timer = setTimeout(
+      () => setDueId(next.id),
+      Math.max(0, Math.min(at - Date.now(), 2 ** 31 - 1)),
+    );
+    // Android may hold JS timers while the app is in the background: check the
+    // clock again whenever it comes back (e.g. from the check's notification).
+    const sub = AppState.addEventListener('change', (s) => {
+      if (s === 'active' && Date.now() >= at) setDueId(next.id);
+    });
+    return () => {
+      clearTimeout(timer);
+      sub.remove();
+    };
   }, [next, answeredHere]);
 
   const responseSeconds = local.responseSeconds;

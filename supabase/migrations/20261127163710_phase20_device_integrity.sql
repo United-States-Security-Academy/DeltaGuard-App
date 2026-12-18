@@ -126,7 +126,7 @@ end;
 $$;
 alter table public.attendance_events add constraint attendance_events_flags_check check (
   flags <@ array['late', 'early_leave', 'out_of_range', 'mock_location', 'low_accuracy', 'wrong_device',
-                 'device_unverified', 'device_failed']
+                 'delayed', 'post_orders_unread', 'device_unverified', 'device_failed']
 );
 
 -- ---------------------------------------------------------------------------

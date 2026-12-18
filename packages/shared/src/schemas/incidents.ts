@@ -6,6 +6,7 @@ import {
   INCIDENT_SEVERITIES,
   INCIDENT_STATUSES,
 } from '../constants';
+import { photoDetailsSchema } from './photo-ai';
 
 // Mirrors public.incidents and the submit_incident() / review_incident()
 // arguments. The database re-checks everything.
@@ -34,18 +35,25 @@ export const incidentFormSchema = z.object({
 export type IncidentFormInput = z.infer<typeof incidentFormSchema>;
 
 /** Arguments of submit_incident(). */
-export const submitIncidentSchema = z.object({
-  p_id: z.uuid(),
-  p_site_id: z.uuid(),
-  p_shift_id: z.uuid().nullable(),
-  p_occurred_at: z.iso.datetime({ offset: true }),
-  p_category: incidentCategorySchema,
-  p_severity: incidentSeveritySchema,
-  p_description: z.string().trim().min(1).max(10000),
-  p_people_involved: z.string().trim().max(4000).nullable(),
-  p_police_called: z.boolean(),
-  p_photo_paths: z.array(z.string().min(1).max(300)).max(INCIDENT_MAX_PHOTOS),
-});
+export const submitIncidentSchema = z
+  .object({
+    p_id: z.uuid(),
+    p_site_id: z.uuid(),
+    p_shift_id: z.uuid().nullable(),
+    p_occurred_at: z.iso.datetime({ offset: true }),
+    p_category: incidentCategorySchema,
+    p_severity: incidentSeveritySchema,
+    p_description: z.string().trim().min(1).max(10000),
+    p_people_involved: z.string().trim().max(4000).nullable(),
+    p_police_called: z.boolean(),
+    p_photo_paths: z.array(z.string().min(1).max(300)).max(INCIDENT_MAX_PHOTOS),
+    /** Phase 21: AI-assisted details the officer confirmed, one per analysed photo. */
+    p_photo_details: z.array(photoDetailsSchema).max(INCIDENT_MAX_PHOTOS).optional(),
+  })
+  .refine(
+    (v) => (v.p_photo_details ?? []).every((d) => v.p_photo_paths.includes(d.path)),
+    { message: 'Photo details must belong to the photos sent', path: ['p_photo_details'] },
+  );
 export type SubmitIncidentInput = z.infer<typeof submitIncidentSchema>;
 
 /** Admins and supervisors: review_incident(). */

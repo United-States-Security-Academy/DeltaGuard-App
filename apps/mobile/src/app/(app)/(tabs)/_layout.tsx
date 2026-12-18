@@ -1,6 +1,6 @@
 import type { UserRole } from '@deltaguard/shared';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Tabs, ThemeProvider, useTheme } from 'expo-router';
+import { Tabs, ThemeProvider, usePathname, useTheme } from 'expo-router';
 import type { ComponentProps } from 'react';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -8,7 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { headerOptions, topLevelHeader } from '@/components/header';
 import { useUnreadMessageTotal } from '@/lib/messaging';
 import { useSession } from '@/lib/session';
-import { canSeeTab, type TabName } from '@/lib/tabs';
+import { canSeeTab, isChatThread, type TabName } from '@/lib/tabs';
 import { brand, fx, slabGold, TAB_BAR_HEIGHT } from '@/lib/theme';
 
 /** Rounded bottom corners of the page where it meets the gold slab. */
@@ -38,6 +38,10 @@ function SignedInTabs({ userId, role }: { userId: string; role: UserRole }) {
   const unreadMessages = useUnreadMessageTotal(userId);
   const insets = useSafeAreaInsets();
   const theme = useTheme();
+  // In an open chat the tab bar is hidden: the screen then reaches the bottom
+  // of the window and the composer sits directly on the keyboard (with the
+  // tab bar under the keyboard, the composer was lifted too little and hidden).
+  const inChat = isChatThread(usePathname());
 
   // The concept's look: the page sits on a bright slab (here the gold tab
   // bar). Each screen has rounded bottom corners, and the navigator's
@@ -53,8 +57,8 @@ function SignedInTabs({ userId, role }: { userId: string; role: UserRole }) {
             headerShown: true,
             sceneStyle: {
               ...fx.backdrop,
-              borderBottomLeftRadius: SLAB_RADIUS,
-              borderBottomRightRadius: SLAB_RADIUS,
+              borderBottomLeftRadius: inChat ? 0 : SLAB_RADIUS,
+              borderBottomRightRadius: inChat ? 0 : SLAB_RADIUS,
               overflow: 'hidden',
             },
             tabBarActiveTintColor: brand.ink,
@@ -65,6 +69,7 @@ function SignedInTabs({ userId, role }: { userId: string; role: UserRole }) {
               paddingTop: 8,
               borderTopWidth: 0,
               elevation: 0,
+              ...(inChat ? { display: 'none' } : null),
             },
             tabBarLabelStyle: {
               fontSize: 10,

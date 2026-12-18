@@ -16,7 +16,7 @@ import { requireStaff } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 
 import { getTimeZone } from '../../schedule/data';
-import { formatWhen, loadIncident } from '../data';
+import { formatWhen, type LoadedIncident, loadIncident } from '../data';
 import { ReviewForm } from './review-form';
 import { caughtMessage } from '@/lib/server-errors';
 
@@ -58,8 +58,11 @@ async function IncidentContent({ params }: Pick<Props, 'params'>) {
   const signed = paths.length
     ? await supabase.storage.from(INCIDENT_PHOTOS_BUCKET).createSignedUrls(paths, PHOTO_URL_SECONDS)
     : { data: [] };
+  const photoRows = new Map(incident.incident_photos.map((p) => [p.storage_path, p]));
   const photos = (signed.data ?? []).flatMap((s) =>
-    s.signedUrl && s.path ? [{ path: s.path, signedUrl: s.signedUrl }] : [],
+    s.signedUrl && s.path
+      ? [{ path: s.path, signedUrl: s.signedUrl, details: photoRows.get(s.path) ?? null }]
+      : [],
   );
 
   const reviewable =
@@ -116,17 +119,20 @@ async function IncidentContent({ params }: Pick<Props, 'params'>) {
             {photos.length === 0 ? (
               <p className="text-sm text-slate-500">No photos.</p>
             ) : (
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+              <div className="grid gap-4 sm:grid-cols-2">
                 {photos.map((p, i) => (
-                  <a key={p.path} href={p.signedUrl} target="_blank" rel="noreferrer">
-                    {/* Signed URL to a private bucket: next/image can't optimise it. */}
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={p.signedUrl}
-                      alt={`Incident photo ${i + 1}`}
-                      className="aspect-[4/3] w-full rounded-lg object-cover"
-                    />
-                  </a>
+                  <figure key={p.path} className="flex flex-col gap-2">
+                    <a href={p.signedUrl} target="_blank" rel="noreferrer">
+                      {/* Signed URL to a private bucket: next/image can't optimise it. */}
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={p.signedUrl}
+                        alt={p.details?.caption ?? `Incident photo ${i + 1}`}
+                        className="aspect-[4/3] w-full rounded-lg object-cover"
+                      />
+                    </a>
+                    {p.details?.ai_assisted ? <PhotoDetails details={p.details} /> : null}
+                  </figure>
                 ))}
               </div>
             )}
@@ -185,6 +191,38 @@ async function IncidentContent({ params }: Pick<Props, 'params'>) {
         </div>
       </div>
     </>
+  );
+}
+
+type PhotoRow = LoadedIncident['incident_photos'][number];
+
+/** Details the officer confirmed from the AI suggestion (phase 21). */
+function PhotoDetails({ details }: { details: PhotoRow }) {
+  const rows: [string, string][] = [];
+  if (details.plate_numbers.length) rows.push(['Plates', details.plate_numbers.join(', ')]);
+  if (details.visible_text.length) rows.push(['Visible text', details.visible_text.join(' · ')]);
+  if (details.damage) rows.push(['Damage', details.damage]);
+  if (details.people_count !== null) rows.push(['People', String(details.people_count)]);
+  return (
+    <figcaption className="flex flex-col gap-1.5 text-sm">
+      <span
+        className="self-start rounded-full border border-slate-300 px-2 py-0.5 text-[11px] font-semibold tracking-wide text-slate-500 uppercase dark:border-slate-700"
+        title="The officer checked an AI suggestion before submitting"
+      >
+        {details.ai_edited ? 'AI-assisted · edited by officer' : 'AI-assisted · confirmed by officer'}
+      </span>
+      {details.caption ? <p className="leading-5">{details.caption}</p> : null}
+      {rows.length ? (
+        <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+          {rows.map(([label, value]) => (
+            <div key={label} className="contents">
+              <dt className="text-xs tracking-wide text-slate-500 uppercase">{label}</dt>
+              <dd className="break-words">{value}</dd>
+            </div>
+          ))}
+        </dl>
+      ) : null}
+    </figcaption>
   );
 }
 

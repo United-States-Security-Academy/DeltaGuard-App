@@ -1,7 +1,15 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { type AudioPlayer, createAudioPlayer, setAudioModeAsync } from 'expo-audio';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Modal, Pressable, Text, Vibration, View } from 'react-native';
+import {
+  ActivityIndicator,
+  AppState,
+  Modal,
+  Pressable,
+  Text,
+  Vibration,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import alarmSound from '@/assets/sounds/welfare_alarm.wav';
@@ -20,9 +28,16 @@ import { tryNative } from '@/lib/welfare-native';
  */
 export function WelfarePrompt() {
   const { due, confirm, shift } = useWelfare();
-  if (!due) return null;
+  const visit = useForegroundVisit();
+  // Android doesn't show a Modal that opens while the app is in the
+  // background, and never retries: the officer came back to the on-duty
+  // screen with the check "waiting" and no button. So the prompt only exists
+  // while the app is in the foreground, and is opened afresh on every return
+  // (the key). Meanwhile the scheduled notifications do the alerting.
+  if (!due || visit === null) return null;
   return (
     <Modal
+      key={visit}
       visible
       animationType="fade"
       statusBarTranslucent
@@ -137,6 +152,25 @@ function PromptBody({
       </View>
     </View>
   );
+}
+
+/**
+ * A number that changes each time the app comes back from the background, or
+ * null while it is in the background. Only 'background' counts: iOS goes
+ * 'inactive' during the Face ID prompt, which must not close the prompt.
+ */
+function useForegroundVisit(): number | null {
+  const [visit, setVisit] = useState<number | null>(() =>
+    AppState.currentState === 'background' ? null : 0,
+  );
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (s) => {
+      if (s === 'background') setVisit(null);
+      else if (s === 'active') setVisit((v) => (v === null ? Date.now() : v));
+    });
+    return () => sub.remove();
+  }, []);
+  return visit;
 }
 
 /** The alarm: looping sound (also on silent), continuous vibration, media volume up (Android). */

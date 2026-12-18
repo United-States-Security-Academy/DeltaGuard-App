@@ -13,6 +13,8 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { useKeyboardState } from 'react-native-keyboard-controller';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { KeyboardAvoidingView } from '@/components/keyboard';
 import { chatTime } from '@/components/chat';
@@ -241,6 +243,10 @@ function Composer({ onSend }: { onSend: (body: string, photoUri: string | null) 
   const [photo, setPhoto] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const canSend = body.trim().length > 0 || photo !== null;
+  // The tab bar is hidden in a chat, so the composer keeps clear of the
+  // phone's navigation bar itself, except while the keyboard covers it.
+  const insets = useSafeAreaInsets();
+  const keyboardOpen = useKeyboardState((s) => s.isVisible);
 
   async function pick(source: 'camera' | 'library') {
     setError(null);
@@ -269,7 +275,10 @@ function Composer({ onSend }: { onSend: (body: string, photoUri: string | null) 
   }
 
   return (
-    <View className="gap-2 border-t border-white/10 bg-ink px-3 pb-4 pt-2">
+    <View
+      className="gap-2 border-t border-white/10 bg-ink px-3 pt-2"
+      style={{ paddingBottom: 12 + (keyboardOpen ? 0 : insets.bottom) }}
+    >
       {error ? <Notice tone="error">{error}</Notice> : null}
       {photo ? (
         <View className="flex-row items-center gap-3">

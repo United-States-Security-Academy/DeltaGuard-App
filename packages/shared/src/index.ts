@@ -13,6 +13,7 @@ export * from './schemas/forms';
 export * from './schemas/incidents';
 export * from './schemas/messaging';
 export * from './schemas/people';
+export * from './schemas/photo-ai';
 export * from './schemas/reports';
 export * from './schemas/shifts';
 export * from './schemas/sos';

@@ -927,22 +927,43 @@ export type Database = {
       }
       incident_photos: {
         Row: {
+          ai_assisted: boolean
+          ai_edited: boolean
+          caption: string | null
           created_at: string
+          damage: string | null
           id: string
           incident_id: string
+          people_count: number | null
+          plate_numbers: string[]
           storage_path: string
+          visible_text: string[]
         }
         Insert: {
+          ai_assisted?: boolean
+          ai_edited?: boolean
+          caption?: string | null
           created_at?: string
+          damage?: string | null
           id?: string
           incident_id: string
+          people_count?: number | null
+          plate_numbers?: string[]
           storage_path: string
+          visible_text?: string[]
         }
         Update: {
+          ai_assisted?: boolean
+          ai_edited?: boolean
+          caption?: string | null
           created_at?: string
+          damage?: string | null
           id?: string
           incident_id?: string
+          people_count?: number | null
+          plate_numbers?: string[]
           storage_path?: string
+          visible_text?: string[]
         }
         Relationships: [
           {
@@ -1486,6 +1507,30 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      photo_analysis_log: {
+        Row: {
+          at: string
+          error_code: string | null
+          id: number
+          ok: boolean
+          officer_id: string
+        }
+        Insert: {
+          at?: string
+          error_code?: string | null
+          id?: never
+          ok: boolean
+          officer_id: string
+        }
+        Update: {
+          at?: string
+          error_code?: string | null
+          id?: never
+          ok?: boolean
+          officer_id?: string
+        }
+        Relationships: []
       }
       post_order_acknowledgements: {
         Row: {
@@ -3656,6 +3701,19 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      photo_analysis_rate_limit: {
+        Args: { p_officer: string }
+        Returns: undefined
+      }
+      photo_detail_text_list: {
+        Args: {
+          p_label: string
+          p_max_items: number
+          p_max_length: number
+          p_value: Json
+        }
+        Returns: string[]
+      }
       post_orders_pending: {
         Args: { p_at?: string; p_officer_id: string; p_site_id: string }
         Returns: number
@@ -4059,6 +4117,7 @@ export type Database = {
           p_id: string
           p_occurred_at: string
           p_people_involved: string
+          p_photo_details?: Json
           p_photo_paths?: string[]
           p_police_called: boolean
           p_severity: Database["public"]["Enums"]["incident_severity"]

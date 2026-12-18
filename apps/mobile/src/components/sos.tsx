@@ -17,15 +17,10 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useSos } from '@/lib/sos';
+import { isChatThread } from '@/lib/tabs';
 import { brand, TAB_BAR_HEIGHT } from '@/lib/theme';
 
 const RED = '#DC2626';
-
-/** An open conversation: /messages/<id> (not the list or "new message"). */
-function isChatThread(pathname: string): boolean {
-  const match = /^\/messages\/([^/]+)$/.exec(pathname);
-  return match !== null && match[1] !== 'new';
-}
 
 /**
  * Floating SOS button on every signed-in screen. Press and hold for 2 seconds

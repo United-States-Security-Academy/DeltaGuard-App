@@ -25,6 +25,7 @@ import {
 
 import { usePreventScreenCapture } from 'expo-screen-capture';
 
+import { AiSuggestions } from '@/components/ai-suggestions';
 import { FormScrollView } from '@/components/keyboard';
 import { SyncLine } from '@/components/incident-status';
 import { Body, Button, Card, Input, Notice, SectionTitle } from '@/components/ui';
@@ -40,6 +41,7 @@ import {
   deleteReportFiles,
   type IncidentFormState,
   type LocalIncident,
+  type LocalPhotoAi,
 } from '@/lib/incident-store';
 import { useIncidentSync } from '@/lib/incident-sync';
 import { useMySites } from '@/lib/queries';
@@ -165,7 +167,7 @@ function DraftForm({
 }) {
   const settings = useCompanySettings();
   const tz = settings.timeZone;
-  const { save, syncNow } = useIncidentSync();
+  const { save, syncNow, analyzingPhotoId, retryAnalysis } = useIncidentSync();
   const sites = useMySites(userId);
   const shifts = useMyShifts(userId);
   const [form, setForm] = useState<IncidentFormState>(item.form);
@@ -252,6 +254,21 @@ function DraftForm({
     } finally {
       setBusyPhotos(false);
     }
+  }
+
+  /** The officer accepted, edited or dismissed an AI suggestion. */
+  async function updatePhotoAi(photoId: string, fn: (ai: LocalPhotoAi) => LocalPhotoAi) {
+    await save(item.id, (current) =>
+      current
+        ? {
+            ...current,
+            photos: current.photos.map((p) =>
+              p.id === photoId && p.ai ? { ...p, ai: fn(p.ai) } : p,
+            ),
+            updatedAt: Date.now(),
+          }
+        : null,
+    );
   }
 
   async function removePhoto(photoId: string) {
@@ -472,24 +489,33 @@ function DraftForm({
           </Text>
         ) : null}
         {item.photos.length > 0 ? (
-          <View className="flex-row flex-wrap gap-2">
+          <View className="gap-4">
             {item.photos.map((p) => (
-              <View key={p.id}>
-                <LocalImage
-                  uri={p.localUri}
-                  style={{ width: 96, height: 96, borderRadius: 10 }}
-                  contentFit="cover"
-                  accessibilityLabel="Attached photo"
+              <View key={p.id} className="gap-2">
+                <View className="self-start">
+                  <LocalImage
+                    uri={p.localUri}
+                    style={{ width: 96, height: 96, borderRadius: 10 }}
+                    contentFit="cover"
+                    accessibilityLabel="Attached photo"
+                  />
+                  <Pressable
+                    onPress={() => void removePhoto(p.id)}
+                    accessibilityRole="button"
+                    accessibilityLabel="Remove photo"
+                    hitSlop={8}
+                    className="absolute right-1 top-1 h-7 w-7 items-center justify-center rounded-full bg-black/70"
+                  >
+                    <Ionicons name="close" size={16} color={brand.white} />
+                  </Pressable>
+                </View>
+                <AiSuggestions
+                  photo={p}
+                  analyzing={analyzingPhotoId === p.id}
+                  editable
+                  onChange={(fn) => void updatePhotoAi(p.id, fn)}
+                  onRetry={() => void retryAnalysis(item.id, p.id)}
                 />
-                <Pressable
-                  onPress={() => void removePhoto(p.id)}
-                  accessibilityRole="button"
-                  accessibilityLabel="Remove photo"
-                  hitSlop={8}
-                  className="absolute right-1 top-1 h-7 w-7 items-center justify-center rounded-full bg-black/70"
-                >
-                  <Ionicons name="close" size={16} color={brand.white} />
-                </Pressable>
               </View>
             ))}
           </View>

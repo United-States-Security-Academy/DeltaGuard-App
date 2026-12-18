@@ -111,6 +111,20 @@ it, iOS alarms are time-sensitive notifications.
 Welfare checks start only once an admin picks a policy: `settings.welfare_policy_id` (company
 default) or `sites.welfare_policy_id`. A "Standard" policy is seeded but not selected.
 
+### AI photo analysis (phase 21)
+
+Officers get AI suggestions (caption, plates, visible text, damage, people count) for incident
+photos. The phone calls the Edge Function `analyze-photo`, which calls the Claude API: the key is a
+function secret and never reaches the app. Per Supabase project:
+
+1. `pnpm supabase secrets set AI_API_KEY=... AI_VISION_MODEL=claude-haiku-5-5` (see
+   `supabase/functions/.env.example`; an empty model means `claude-haiku-5-5`).
+2. `pnpm supabase functions deploy analyze-photo --use-api --no-verify-jwt`.
+
+Without the key, photos and reports work as before and the app shows "Photo analysis isn't
+available yet". Limit: 30 analyses per officer per hour. `photo_analysis_log` (admins) records
+officer, time and success or error code only, never the image or the AI output.
+
 ### Phone app security (phase 20)
 
 - **App integrity** (Edge Function `device-integrity`, deploy with `--use-api --no-verify-jwt`). Secrets:
@@ -120,10 +134,13 @@ default) or `sites.welfare_policy_id`. A "Standard" policy is seeded but not sel
   `APP_ATTEST_ALLOW_DEVELOPMENT=1` only on dev. The phone needs `EXPO_PUBLIC_PLAY_CLOUD_PROJECT_NUMBER`
   (EAS env var; not a secret). Until these are set, checks are recorded as "unavailable": flagged, never
   blocked. Admins choose Flag or Block in Settings → Phone security.
-- **Signed updates.** `apps/mobile/certs/certificate.pem` (public, committed) is built into the app; every
-  `eas update` must be signed with `apps/mobile/keys/private-key.pem` (`pnpm update:preview|production` pass
-  `--private-key-path`). The private key is NOT in git: keep it in a password manager / CI secret. Losing it
-  means no more updates to installed builds until a new store build ships with a new certificate.
+- **Signed updates: OFF for now** (2026-11-29). EAS Update code signing needs the paid EAS Production plan.
+  The key pair is kept (`apps/mobile/certs/certificate.pem` public; `apps/mobile/keys/private-key.pem` NOT in
+  git: keep it in a password manager). To turn it back on before production: add to `app.json` `updates`
+  `"codeSigningCertificate": "./certs/certificate.pem"` and `"codeSigningMetadata": { "keyid": "main", "alg":
+  "rsa-v1_5-sha256" }`, add `--private-key-path keys/private-key.pem` to the `update:*` scripts, and ship a new
+  build (installed builds only accept updates signed the way they were built). Until then, protect the Expo
+  account (2FA): anyone who can publish to it can push code to the phones.
 - **Bundle check:** `npx expo export --platform android --platform ios --output-dir dist` (from `C:\...`), then
   `pnpm --filter @deltaguard/mobile check:bundle`: fails if anything but the public Supabase URL / anon key is
   in the JS bundles.

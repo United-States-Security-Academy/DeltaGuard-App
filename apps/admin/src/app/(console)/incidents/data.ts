@@ -18,7 +18,8 @@ export async function loadIncident(supabase: Supabase, id: string) {
          officer:profiles!incidents_officer_id_fkey(full_name, phone),
          reviewer:profiles!incidents_reviewer_id_fkey(full_name),
          shifts(starts_at, ends_at),
-         incident_photos(id, storage_path, created_at)`,
+         incident_photos(id, storage_path, created_at, caption, plate_numbers, visible_text,
+           damage, people_count, ai_assisted, ai_edited)`,
       )
       .eq('id', id)
       .order('created_at', { referencedTable: 'incident_photos' })
