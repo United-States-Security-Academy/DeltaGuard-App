@@ -52,6 +52,9 @@ insert into storage.objects (bucket_id, name) values
   ('incident-photos', '00000000-0000-0000-0000-0000000007a1/00000000-0000-0000-0000-00000007e001/p1.jpg'),
   ('incident-photos', '00000000-0000-0000-0000-0000000007a1/00000000-0000-0000-0000-00000007e001/p2.jpg'),
   ('incident-photos', '00000000-0000-0000-0000-0000000007b1/00000000-0000-0000-0000-00000007e002/p1.jpg');
+-- ...and already passed the content check (phase 19: unchecked files are readable only by their uploader).
+update public.upload_checks set status = 'clean'
+ where bucket_id = 'incident-photos' and name like '00000000-0000-0000-0000-0000000007%';
 
 create function pg_temp.login_as(uid uuid) returns void language sql as $$
   select set_config(
@@ -84,7 +87,7 @@ select is(
 
 select ok(
   not has_function_privilege('anon',
-    'public.submit_incident(uuid, uuid, uuid, timestamptz, text, public.incident_severity, text, text, boolean, text[])',
+    'public.submit_incident(uuid, uuid, uuid, timestamptz, text, public.incident_severity, text, text, boolean, text[], jsonb)',
     'execute'),
   'anon cannot call submit_incident'
 );
@@ -470,8 +473,8 @@ select is(
 select is(
   (select count(*)::int from storage.objects
     where bucket_id = 'incident-photos' and name like '00000000-0000-0000-0000-0000000007%'),
-  4,
-  'staff can read every incident photo in storage'
+  3,
+  'staff can read every checked incident photo in storage (not the one still waiting for its check)'
 );
 
 select * from finish();

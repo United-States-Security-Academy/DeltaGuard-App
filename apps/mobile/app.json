@@ -143,12 +143,7 @@
     "updates": {
       "url": "https://u.expo.dev/50468283-33ec-426c-be79-08b0a5869f1b",
       "checkAutomatically": "ON_LOAD",
-      "fallbackToCacheTimeout": 0,
-      "codeSigningCertificate": "./certs/certificate.pem",
-      "codeSigningMetadata": {
-        "keyid": "main",
-        "alg": "rsa-v1_5-sha256"
-      }
+      "fallbackToCacheTimeout": 0
     }
   }
 }

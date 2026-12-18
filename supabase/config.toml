@@ -453,3 +453,7 @@ verify_jwt = false
 # live profile) itself. App Attest / Play Integrity checks (phase 20).
 [functions.device-integrity]
 verify_jwt = false
+
+[functions.analyze-photo]
+verify_jwt = false
+import_map = "./functions/analyze-photo/deno.json"

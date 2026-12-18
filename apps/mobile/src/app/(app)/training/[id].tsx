@@ -116,6 +116,11 @@ function Lesson({ id, userId }: { id: string; userId: string }) {
   const done = readingDone(lesson, sync.state);
   const status = lessonState(lesson, sync.state);
   const go = (to: number) => setPage(Math.min(Math.max(1, to), count));
+  // Pages skipped by swiping past them in under VIEW_AFTER_MS: say which, so
+  // the officer isn't left guessing why the quiz is still locked.
+  const unread = Array.from({ length: count }, (_, i) => i + 1).filter((p) => !seen.has(p));
+  const nextUnread = unread.find((p) => p > (page ?? 0)) ?? unread[0];
+  const pageRead = page !== null && seen.has(page);
 
   return (
     <View className="flex-1" style={fx.screen}>
@@ -123,9 +128,19 @@ function Lesson({ id, userId }: { id: string; userId: string }) {
 
       <View className="gap-2 px-5 pt-3">
         <View className="flex-row items-center justify-between">
-          <Text className="text-sm font-bold text-white" accessibilityLiveRegion="polite">
-            Page {page ?? 1} of {count}
-          </Text>
+          <View className="flex-row items-center gap-2">
+            <Text className="text-sm font-bold text-white" accessibilityLiveRegion="polite">
+              Page {page ?? 1} of {count}
+            </Text>
+            {pageRead ? (
+              <Ionicons
+                name="checkmark-circle"
+                size={16}
+                color={brand.gold}
+                accessibilityLabel="This page is read"
+              />
+            ) : null}
+          </View>
           <Text className="text-xs text-white/55">
             {seen.size} of {count} read
           </Text>
@@ -202,14 +217,50 @@ function Lesson({ id, userId }: { id: string; userId: string }) {
           ) : (
             <Notice tone="info">You’ve read every page. This lesson is complete.</Notice>
           )
-        ) : lesson.assessment ? (
-          <Text className="text-center text-xs text-white/55">
-            Read every page to unlock the quiz ({count - seen.size} to go).
-          </Text>
-        ) : null}
+        ) : (
+          <>
+            <Text className="text-center text-xs text-white/55">
+              {lesson.assessment
+                ? 'Read every page to unlock the quiz. '
+                : 'Read every page to complete this lesson. '}
+              {unreadSummary(unread)}{' '}
+              A page counts after a couple of seconds on screen.
+            </Text>
+            {nextUnread !== undefined && nextUnread !== page ? (
+              <Button
+                variant="secondary"
+                title={`Go to page ${nextUnread}`}
+                onPress={() => go(nextUnread)}
+              />
+            ) : null}
+          </>
+        )}
       </View>
     </View>
   );
+}
+
+// Most ranges listed in the footer; the rest become a count, so a 500-page
+// lesson can't fill the screen and push the page and buttons out of view.
+const MAX_UNREAD_RANGES = 4;
+
+/** "Pages 2, 5–9 and 40 more aren’t read yet." Pages are sorted ascending. */
+function unreadSummary(unread: number[]): string {
+  if (unread.length === 0) return '';
+  if (unread.length === 1) return `Page ${unread[0]} isn’t read yet.`;
+  const ranges: [number, number][] = [];
+  for (const p of unread) {
+    const last = ranges[ranges.length - 1];
+    if (last && p === last[1] + 1) last[1] = p;
+    else ranges.push([p, p]);
+  }
+  const shown = ranges.slice(0, MAX_UNREAD_RANGES);
+  const listed = shown.map(([a, b]) => (a === b ? `${a}` : `${a}–${b}`)).join(', ');
+  const shownPages = shown.reduce((n, [a, b]) => n + b - a + 1, 0);
+  const rest = unread.length - shownPages;
+  return rest > 0
+    ? `Pages ${listed} and ${rest} more aren’t read yet.`
+    : `Pages ${listed} aren’t read yet.`;
 }
 
 function PageButton({

@@ -4,6 +4,7 @@ import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 
 import { type LocalPhoto, reportDir } from './incident-store';
+import { newPhotoAi } from './photo-analysis';
 import { writeEncryptedBytes } from './vault';
 
 // Taking or choosing incident photos, and preparing them for upload.
@@ -80,7 +81,8 @@ export async function preparePhoto(
   } finally {
     if (plain.exists) plain.delete();
   }
-  return { id, localUri: target.uri, uploaded: false };
+  // Queued for AI analysis (lib/photo-analysis.ts): runs when online, never blocks the report.
+  return { id, localUri: target.uri, uploaded: false, ai: newPhotoAi() };
 }
 
 /** Removes a photo the officer took out of a draft. */

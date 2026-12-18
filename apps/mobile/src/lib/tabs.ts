@@ -17,3 +17,13 @@ export const TAB_ACCESS: Record<TabName, readonly UserRole[]> = {
 };
 
 export const canSeeTab = (tab: TabName, role: UserRole) => TAB_ACCESS[tab].includes(role);
+
+/**
+ * An open conversation: /messages/<id> (not the list or "new message").
+ * The tab bar and the SOS button are hidden there so the composer sits
+ * straight on the keyboard.
+ */
+export function isChatThread(pathname: string): boolean {
+  const match = /^\/messages\/([^/]+)$/.exec(pathname);
+  return match !== null && match[1] !== 'new';
+}

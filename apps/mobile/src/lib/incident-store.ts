@@ -1,4 +1,9 @@
-import type { IncidentCategory, IncidentSeverity } from '@deltaguard/shared';
+import type {
+  IncidentCategory,
+  IncidentSeverity,
+  PhotoAiField,
+  PhotoAiSuggestion,
+} from '@deltaguard/shared';
 import { Directory, File, Paths } from 'expo-file-system';
 import { readEncryptedText, writeEncryptedText } from './vault';
 
@@ -33,6 +38,37 @@ export type LocalPhoto = {
   localUri: string;
   /** Already in the incident-photos bucket (kept across retries). */
   uploaded: boolean;
+  /** AI suggestions for this photo (phase 21). Missing on photos added before it. */
+  ai?: LocalPhotoAi;
+};
+
+export type PhotoAiDecision = 'accepted' | 'edited' | 'dismissed';
+
+/** The detail values the officer sees and confirms (same shape as the server's). */
+export type PhotoAiValues = {
+  caption: string | null;
+  plate_numbers: string[];
+  visible_text: string[];
+  damage: string | null;
+  people_count: number | null;
+};
+
+/** See src/lib/photo-analysis.ts. Kept with the draft, so it survives restarts and offline. */
+export type LocalPhotoAi = {
+  /**
+   * pending: waiting to be analysed (runs when online).
+   * done: suggestion ready for the officer.
+   * failed: gave up; the officer can try again. The photo and report work without it.
+   */
+  status: 'pending' | 'done' | 'failed';
+  attempts: number;
+  nextAttemptAt: number | null;
+  error: string | null;
+  suggestion: PhotoAiSuggestion | null;
+  /** The officer's choice per field; missing = not decided yet (not saved with the report). */
+  decisions: Partial<Record<PhotoAiField, PhotoAiDecision>>;
+  /** The suggestion, as edited by the officer. */
+  values: PhotoAiValues;
 };
 
 export type LocalIncident = {

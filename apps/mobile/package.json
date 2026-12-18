@@ -13,8 +13,8 @@
     "build:preview:android": "eas build --platform android --profile preview",
     "build:preview:ios": "eas build --platform ios --profile preview",
     "build:production": "eas build --platform all --profile production",
-    "update:preview": "eas update --channel preview --environment preview --private-key-path keys/private-key.pem",
-    "update:production": "eas update --channel production --environment production --private-key-path keys/private-key.pem"
+    "update:preview": "eas update --channel preview --environment preview",
+    "update:production": "eas update --channel production --environment production"
   },
   "dependencies": {
     "@deltaguard/shared": "workspace:*",

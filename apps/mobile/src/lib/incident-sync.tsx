@@ -1,4 +1,4 @@
-import { INCIDENT_PHOTOS_BUCKET, submitIncidentSchema } from '@deltaguard/shared';
+import { INCIDENT_PHOTOS_BUCKET, type PhotoDetails, submitIncidentSchema } from '@deltaguard/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import * as Network from 'expo-network';
 import {
@@ -22,6 +22,7 @@ import {
 } from './incident-store';
 import { incidentKeys } from './incidents';
 import { isOfflineState, looksOffline } from './network';
+import { confirmedDetails, usePhotoAnalysisRunner } from './photo-analysis';
 import { supabase } from './supabase';
 import { readEncryptedBytes } from './vault';
 
@@ -93,9 +94,20 @@ async function uploadPhoto(userId: string, path: string, localUri: string): Prom
   }
 }
 
-async function callSubmit(payload: SubmitPayload, paths: string[]): Promise<Failure | null> {
-  const parsed = submitIncidentSchema.safeParse({ ...payload, p_photo_paths: paths });
+async function callSubmit(
+  payload: SubmitPayload,
+  paths: string[],
+  details: PhotoDetails[],
+): Promise<Failure | null> {
+  const parsed = submitIncidentSchema.safeParse({
+    ...payload,
+    p_photo_paths: paths,
+    // Only when the officer confirmed AI details: older servers don't know the argument.
+    ...(details.length > 0 ? { p_photo_details: details } : {}),
+  });
   if (!parsed.success) {
+    // Bad AI details must never block the report: send it without them.
+    if (details.length > 0) return callSubmit(payload, paths, []);
     return { transient: false, message: 'Some details are missing or invalid. Edit the report.' };
   }
   const controller = new AbortController();
@@ -110,6 +122,11 @@ async function callSubmit(payload: SubmitPayload, paths: string[]): Promise<Fail
       })
       .abortSignal(controller.signal);
     if (!error) return null;
+    // The server doesn't have the phase 21 argument yet: send the report without the details.
+    if (details.length > 0 && error.code === 'PGRST202') {
+      clearTimeout(timer);
+      return callSubmit(payload, paths, []);
+    }
     return { transient: isTransientStatus(status), message: error.message };
   } catch (e) {
     return { transient: true, message: (e as Error).message };
@@ -144,6 +161,7 @@ async function sendOne(
   return callSubmit(
     item.payload,
     item.photos.map((p) => photoPath(userId, item.id, p.id)),
+    item.photos.flatMap((p) => confirmedDetails(p, photoPath(userId, item.id, p.id)) ?? []),
   );
 }
 
@@ -163,6 +181,10 @@ type IncidentSyncValue = {
   ) => Promise<LocalIncident[]>;
   /** Try to send everything queued now, ignoring the retry delay. */
   syncNow: () => Promise<void>;
+  /** The photo the AI is analysing right now, if any (lib/photo-analysis.ts). */
+  analyzingPhotoId: string | null;
+  /** Analyse a photo again after a failure. */
+  retryAnalysis: (incidentId: string, photoId: string) => Promise<void>;
 };
 
 const IncidentSyncContext = createContext<IncidentSyncValue | null>(null);
@@ -293,9 +315,14 @@ export function IncidentSyncProvider({
 
   const syncNow = useCallback(() => run(true), [run]);
 
+  // AI suggestions for new photos of drafts: in the background, never blocking.
+  const analysis = usePhotoAnalysisRunner(userId, items, save);
+  const analyzingPhotoId = analysis.analyzingId;
+  const retryAnalysis = analysis.retry;
+
   const value = useMemo(
-    () => ({ items, loaded, sendingId, save, syncNow }),
-    [items, loaded, sendingId, save, syncNow],
+    () => ({ items, loaded, sendingId, save, syncNow, analyzingPhotoId, retryAnalysis }),
+    [items, loaded, sendingId, save, syncNow, analyzingPhotoId, retryAnalysis],
   );
   return <IncidentSyncContext value={value}>{children}</IncidentSyncContext>;
 }
