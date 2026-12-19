@@ -10,6 +10,8 @@ import {
   startOfWeekIso,
   todayInZone,
   toZoned,
+  zoneAbbreviation,
+  zoneLongName,
 } from '@deltaguard/shared';
 import Link from 'next/link';
 import { connection } from 'next/server';
@@ -21,7 +23,7 @@ import { Badge, ErrorText } from '@/components/ui';
 import { requireStaff } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 
-import { expiredOn, getTimeZone, licenceExpiries } from './data';
+import { expiredOn, getTimeZone, licenceExpiries, siteZoneOr } from './data';
 import { ScheduleTabs } from './tabs';
 
 const filtersSchema = z.object({
@@ -52,6 +54,8 @@ type GridShift = {
   siteName: string;
   officerName: string;
   date: string;
+  /** The site's zone: the chip shows its local time. */
+  zone: string;
   expiredLicences: string[];
 };
 
@@ -70,14 +74,16 @@ async function WeekContent({
   const today = todayInZone(timeZone);
   const monday = startOfWeekIso(filters.week ?? today);
   const days = Array.from({ length: 7 }, (_, i) => addDaysIso(monday, i));
-  const weekStart = fromZoned(monday, '00:00', timeZone).toISOString();
-  const weekEnd = fromZoned(addDaysIso(monday, 7), '00:00', timeZone).toISOString();
+  // One extra day each side: sites in other zones start their days at other
+  // instants. Each shift is then placed on its site's local day (phase 23a).
+  const weekStart = fromZoned(addDaysIso(monday, -1), '00:00', timeZone).toISOString();
+  const weekEnd = fromZoned(addDaysIso(monday, 8), '00:00', timeZone).toISOString();
 
   // A shift belongs to the day it starts (an overnight shift shows on its first day).
   let shiftsQuery = supabase
     .from('shifts')
     .select(
-      'id, site_id, officer_id, starts_at, ends_at, status, sites(name), officer:profiles!shifts_officer_id_fkey(full_name)',
+      'id, site_id, officer_id, starts_at, ends_at, status, sites(name, time_zone), officer:profiles!shifts_officer_id_fkey(full_name)',
     )
     .gte('starts_at', weekStart)
     .lt('starts_at', weekEnd)
@@ -103,8 +109,10 @@ async function WeekContent({
   ];
   const expiries = await licenceExpiries(supabase, officerIds);
 
-  const gridShifts: GridShift[] = shifts.data.map((s) => {
-    const date = toZoned(s.starts_at, timeZone).date;
+  const gridShifts: GridShift[] = shifts.data.flatMap((s) => {
+    const zone = siteZoneOr(s.sites?.time_zone, timeZone);
+    const date = toZoned(s.starts_at, zone).date;
+    if (date < monday || date > days[6]!) return [];
     return {
       id: s.id,
       site_id: s.site_id,
@@ -115,9 +123,11 @@ async function WeekContent({
       siteName: s.sites?.name ?? 'Unknown site',
       officerName: s.officer?.full_name ?? 'Unnamed officer',
       date,
+      zone,
       expiredLicences: expiredOn(expiries.get(s.officer_id), date),
     };
   });
+  const mixedZones = gridShifts.some((s) => s.zone !== timeZone);
 
   // Rows: everything active, plus anything inactive that still has shifts this week.
   const withShifts = new Set(
@@ -259,7 +269,7 @@ async function WeekContent({
                                 key={s.id}
                                 shift={s}
                                 view={filters.view}
-                                timeZone={timeZone}
+                                companyZone={timeZone}
                               />
                             ))}
                           {d >= today && !row.inactive ? (
@@ -287,7 +297,12 @@ async function WeekContent({
       )}
 
       <Legend />
-      <p className="text-xs text-slate-500">Times are in {timeZone.replace('_', ' ')} time.</p>
+      <p className="text-xs text-slate-500">
+        Times are local to each site.
+        {mixedZones
+          ? ' Shifts at sites outside the company zone show their zone (e.g. MST).'
+          : ` All shown are in ${zoneLongName(timeZone)}.`}
+      </p>
     </div>
   );
 }
@@ -305,11 +320,11 @@ const CHIP_STYLES: Record<ShiftStatus, string> = {
 function ShiftChip({
   shift,
   view,
-  timeZone,
+  companyZone,
 }: {
   shift: GridShift;
   view: 'site' | 'officer';
-  timeZone: string;
+  companyZone: string;
 }) {
   const warn = shift.expiredLicences.length > 0 && shift.status !== 'cancelled';
   return (
@@ -320,7 +335,12 @@ function ShiftChip({
     >
       <div className="font-medium tabular-nums">
         {warn ? <span aria-label="Licence expired">⚠ </span> : null}
-        {formatTimeRange(shift.starts_at, shift.ends_at, timeZone)}
+        {formatTimeRange(shift.starts_at, shift.ends_at, shift.zone)}
+        {shift.zone !== companyZone ? (
+          <span className="ml-1 text-[10px] font-semibold">
+            {zoneAbbreviation(shift.zone, shift.starts_at)}
+          </span>
+        ) : null}
       </div>
       <div className="truncate">{view === 'site' ? shift.officerName : shift.siteName}</div>
       {shift.status !== 'scheduled' ? (

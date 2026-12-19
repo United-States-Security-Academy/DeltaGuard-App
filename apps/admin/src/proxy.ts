@@ -16,7 +16,7 @@ import { supabaseEnv } from './lib/supabase/env';
 const PUBLIC_PATHS = ['/login', '/auth/accept', '/auth/confirm'];
 /** Reachable by any signed-in user, including officers (setting a password from an invite). */
 const ANY_USER_PATHS = ['/auth/accept', '/auth/confirm', '/auth/set-password'];
-const ADMIN_ONLY_PATHS = ['/users', '/sites/new'];
+const ADMIN_ONLY_PATHS = ['/users', '/sites/new', '/audit'];
 /** /login?error=... values that mean "sign this session out first". */
 const SIGN_OUT_ERRORS = new Set(['not_allowed', 'expired']);
 

@@ -4,6 +4,8 @@ import {
   formatDate,
   formatTimeRange,
   toZoned,
+  zoneAbbreviation,
+  zoneLongName,
 } from '@deltaguard/shared';
 import Link from 'next/link';
 import { connection } from 'next/server';
@@ -80,7 +82,8 @@ async function TodayBoard({
     { key: 'upcoming', label: 'Upcoming', tone: 'neutral' },
     { key: 'finished', label: 'Finished', tone: 'neutral' },
   ];
-  const time = (iso: string) => toZoned(iso, timeZone).time;
+  // Shift and clock times in each site's local time; "today" is the company day.
+  const time = (iso: string, zone: string) => toZoned(iso, zone).time;
 
   return (
     <div className="flex flex-col gap-4">
@@ -154,14 +157,19 @@ async function TodayBoard({
               <td className="px-3 py-3">{r.siteName}</td>
               <td className="px-3 py-3 tabular-nums">
                 <Link href={`/schedule/${r.id}`} className="hover:underline">
-                  {formatTimeRange(r.startsAt, r.endsAt, timeZone)}
+                  {formatTimeRange(r.startsAt, r.endsAt, r.zone)}
+                  {r.zone !== timeZone ? (
+                    <span className="ml-1 text-xs font-semibold">
+                      {zoneAbbreviation(r.zone, r.startsAt)}
+                    </span>
+                  ) : null}
                 </Link>
-                {toZoned(r.startsAt, timeZone).date !== today ? (
+                {toZoned(r.startsAt, r.zone).date !== today ? (
                   <div className="text-xs text-slate-500">from yesterday</div>
                 ) : null}
               </td>
               <td className="px-3 py-3 tabular-nums">
-                {r.clockIn ? time(r.clockIn) : '—'}
+                {r.clockIn ? time(r.clockIn, r.zone) : '—'}
                 {r.clockIn && r.minutesLate ? (
                   <div className="text-xs text-amber-700 dark:text-amber-400">
                     {r.minutesLate} min late
@@ -169,7 +177,7 @@ async function TodayBoard({
                 ) : null}
               </td>
               <td className="px-3 py-3 tabular-nums">
-                {r.clockOut ? time(r.clockOut) : '—'}
+                {r.clockOut ? time(r.clockOut, r.zone) : '—'}
                 {!r.clockOut && r.stage === 'on_shift' && Date.parse(r.endsAt) < now.getTime() ? (
                   <div className="text-xs text-amber-700 dark:text-amber-400">Not clocked out</div>
                 ) : null}
@@ -195,8 +203,8 @@ async function TodayBoard({
         </Table>
       )}
       <p className="text-xs text-slate-500">
-        Times are in {timeZone.replace('_', ' ')} time. Shifts with no clock-in are marked missed a
-        few minutes after the late grace period ends.
+        Times are local to each site (others than {zoneLongName(timeZone)} show their zone). Shifts
+        with no clock-in are marked missed a few minutes after the late grace period ends.
       </p>
     </div>
   );

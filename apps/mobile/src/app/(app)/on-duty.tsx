@@ -14,7 +14,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNow } from '@/components/clock-panel';
 import { Badge, Button } from '@/components/ui';
 import { restoreScreenBrightness, setScreenBrightness } from '@/lib/brightness';
-import { useCompanySettings } from '@/lib/shifts';
+import { shiftZone, useCompanySettings } from '@/lib/shifts';
 import { brand } from '@/lib/theme';
 import { type BatteryInfo, useWelfare, useWelfareHistory } from '@/lib/welfare';
 import {
@@ -39,7 +39,7 @@ const AWAKE_MS = 20_000;
 export default function OnDutyScreen() {
   const insets = useSafeAreaInsets();
   const welfare = useWelfare();
-  const { timeZone } = useCompanySettings();
+  const settings = useCompanySettings();
   const now = useNow(1000);
   const [awake, setAwake] = useState(false);
   const missing = setupProblems(welfare.setup);
@@ -61,6 +61,8 @@ export default function OnDutyScreen() {
   );
 
   const shift = welfare.shift;
+  // The site's local time while on a shift there (phase 23a).
+  const timeZone = shift ? shiftZone(shift, settings) : settings.timeZone;
   const clock = toZoned(new Date(now), timeZone);
   const dim = bright ? '' : 'opacity-60';
 

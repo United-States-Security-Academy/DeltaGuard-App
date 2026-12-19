@@ -36,7 +36,7 @@ insert into p13_tokens
 select u.id,
        (public.custom_access_token_hook(jsonb_build_object(
           'user_id', u.id,
-          'claims', jsonb_build_object('sub', u.id, 'role', 'authenticated')
+          'claims', jsonb_build_object('sub', u.id, 'role', 'authenticated', 'aal', 'aal2')
         )) -> 'claims')::text
   from auth.users u
  where u.id::text like '00000000-0000-0000-0000-0000000d000%';

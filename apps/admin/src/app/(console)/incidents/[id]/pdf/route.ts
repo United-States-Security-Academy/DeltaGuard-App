@@ -14,7 +14,7 @@ import { PDFDocument, type PDFFont, type PDFPage, rgb, StandardFonts } from 'pdf
 import { getStaffSession } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 
-import { getTimeZone } from '../../../schedule/data';
+import { getTimeZone, siteZoneOr } from '../../../schedule/data';
 import { formatWhen, type LoadedIncident, loadIncident } from '../../data';
 
 /**
@@ -31,7 +31,8 @@ export async function GET(_request: Request, { params }: RouteContext<'/incident
   const supabase = await createClient();
   const incident = await loadIncident(supabase, id.data.id).catch(() => null);
   if (!incident) return new NextResponse('Not found', { status: 404 });
-  const timeZone = await getTimeZone(supabase);
+  // In the site's local time (phase 23a), else the company's.
+  const timeZone = siteZoneOr(incident.sites?.time_zone, await getTimeZone(supabase));
 
   // Photos straight from the private bucket (never through a public link).
   const photos: Uint8Array[] = [];

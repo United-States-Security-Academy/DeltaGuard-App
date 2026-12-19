@@ -1,11 +1,38 @@
-// Wall-clock times in a named time zone (settings.time_zone), without a
-// date library. Shifts are stored as instants (timestamptz); people type and
-// read them as "date + time" in the company's zone, whatever zone the server
-// or browser happens to be in.
+// Wall-clock times in a named time zone, without a date library. Shifts are
+// stored as instants (timestamptz); people type and read them as "date + time"
+// in the SITE's zone (sites.time_zone, else the company's settings.time_zone;
+// phase 23a), whatever zone the server or browser happens to be in.
 
 import { addDaysIso } from './dates';
 
-export const DEFAULT_TIME_ZONE = 'Africa/Lagos';
+/** Fallback when the company zone is missing or unknown (Deltacon is in Texas). */
+export const DEFAULT_TIME_ZONE = 'America/Chicago';
+
+/** "CST", "MDT", ... for an instant in a zone (blank if the runtime can't say). */
+export function zoneAbbreviation(timeZone: string, at: string | Date = new Date()): string {
+  try {
+    return (
+      new Intl.DateTimeFormat('en-US', { timeZone, timeZoneName: 'short' })
+        .formatToParts(typeof at === 'string' ? new Date(at) : at)
+        .find((p) => p.type === 'timeZoneName')?.value ?? ''
+    );
+  } catch {
+    return '';
+  }
+}
+
+/** "Central Time", "Mountain Time", ... (the generic name, no DST letter). */
+export function zoneLongName(timeZone: string, at: string | Date = new Date()): string {
+  try {
+    return (
+      new Intl.DateTimeFormat('en-US', { timeZone, timeZoneName: 'longGeneric' })
+        .formatToParts(typeof at === 'string' ? new Date(at) : at)
+        .find((p) => p.type === 'timeZoneName')?.value ?? timeZone
+    );
+  } catch {
+    return timeZone;
+  }
+}
 
 /** True when the runtime knows this IANA zone. */
 export function isValidTimeZone(timeZone: string): boolean {

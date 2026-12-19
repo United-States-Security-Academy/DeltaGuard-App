@@ -11,7 +11,7 @@ import { requireStaff } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 
 import { formatWhen } from '../../incidents/data';
-import { getTimeZone } from '../../schedule/data';
+import { getSiteTimeZone, getTimeZone } from '../../schedule/data';
 import { SOS_TONE } from '../tone';
 import { SosLiveRefresh } from './live-refresh';
 import { loadFailed } from '@/lib/server-errors';
@@ -56,7 +56,6 @@ async function AlertDetail({ params }: { params: PageProps<'/sos/[id]'>['params'
   const id = z.uuid().safeParse((await params).id);
   if (!id.success) notFound();
   const supabase = await createClient();
-  const timeZone = await getTimeZone(supabase);
 
   const [alert, events] = await Promise.all([
     supabase.from('sos_alerts').select('*').eq('id', id.data).maybeSingle(),
@@ -66,6 +65,10 @@ async function AlertDetail({ params }: { params: PageProps<'/sos/[id]'>['params'
   if (!alert.data) notFound();
   if (events.error) return <ErrorText>{loadFailed('the log', events.error)}</ErrorText>;
   const a = alert.data;
+  // In the site's local time when the officer was on a shift there (phase 23a).
+  const timeZone = a.site_id
+    ? await getSiteTimeZone(supabase, a.site_id)
+    : await getTimeZone(supabase);
   const when = (iso: string) => formatWhen(iso, timeZone);
 
   return (

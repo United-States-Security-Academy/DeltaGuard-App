@@ -1930,6 +1930,60 @@ export type Database = {
         }
         Relationships: []
       }
+      security_alerts: {
+        Row: {
+          action: string
+          attempts: number
+          audit_id: number
+          body: string
+          claimed_at: string | null
+          created_at: string
+          email_status: string
+          emailed_at: string | null
+          id: number
+          last_error: string | null
+          next_attempt_at: string
+          title: string
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          attempts?: number
+          audit_id: number
+          body: string
+          claimed_at?: string | null
+          created_at?: string
+          email_status?: string
+          emailed_at?: string | null
+          id?: never
+          last_error?: string | null
+          next_attempt_at?: string
+          title: string
+        }
+        Update: {
+          action?: string
+          attempts?: number
+          audit_id?: number
+          body?: string
+          claimed_at?: string | null
+          created_at?: string
+          email_status?: string
+          emailed_at?: string | null
+          id?: never
+          last_error?: string | null
+          next_attempt_at?: string
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "security_alerts_audit_id_fkey"
+            columns: ["audit_id"]
+            isOneToOne: true
+            referencedRelation: "audit_log"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       settings: {
         Row: {
           early_clock_in_minutes: number
@@ -2087,6 +2141,7 @@ export type Database = {
           longitude: number | null
           name: string
           site_contacts: NonNullable<Json>
+          time_zone: string | null
           updated_at: string
           welfare_checks_enabled: boolean
           welfare_policy_id: string | null
@@ -2104,6 +2159,7 @@ export type Database = {
           longitude?: number | null
           name: string
           site_contacts?: NonNullable<Json>
+          time_zone?: string | null
           updated_at?: string
           welfare_checks_enabled?: boolean
           welfare_policy_id?: string | null
@@ -2120,6 +2176,7 @@ export type Database = {
           longitude?: number | null
           name?: string
           site_contacts?: NonNullable<Json>
+          time_zone?: string | null
           updated_at?: string
           welfare_checks_enabled?: boolean
           welfare_policy_id?: string | null
@@ -3236,6 +3293,10 @@ export type Database = {
         Args: { p_body: Json; p_function: string }
         Returns: undefined
       }
+      can_acknowledge_welfare_alarm: {
+        Args: { p_check_id: string }
+        Returns: boolean
+      }
       can_manage_welfare_check: {
         Args: { p_check_id: string }
         Returns: boolean
@@ -3246,6 +3307,13 @@ export type Database = {
       }
       can_read_lesson_file: { Args: { p_name: string }; Returns: boolean }
       can_see_sos: { Args: { p_alert_id: string }; Returns: boolean }
+      can_see_sos_emergency: {
+        Args: {
+          p_acknowledged_by: string
+          p_status: Database["public"]["Enums"]["sos_status"]
+        }
+        Returns: boolean
+      }
       can_upload_form_submission_file: {
         Args: { p_name: string }
         Returns: boolean
@@ -3282,6 +3350,17 @@ export type Database = {
           isOneToOne: false
           isSetofReturn: true
         }
+      }
+      claim_security_alerts: {
+        Args: { p_limit?: number }
+        Returns: {
+          action: string
+          at: string
+          body: string
+          id: number
+          recipients: string[]
+          title: string
+        }[]
       }
       claim_sos_sms: {
         Args: { p_limit?: number }
@@ -3523,6 +3602,7 @@ export type Database = {
         Returns: number
       }
       e164_or_null: { Args: { p_phone: string }; Returns: string }
+      earliest_today: { Args: Record<PropertyKey, never>; Returns: string }
       effective_max_attempts: {
         Args: {
           p_assessment: Omit<
@@ -3542,6 +3622,10 @@ export type Database = {
           >
           p_officer: string
         }
+        Returns: undefined
+      }
+      finish_security_alert: {
+        Args: { p_error?: string; p_id: number; p_status: string }
         Returns: undefined
       }
       finish_sos_sms: {
@@ -3606,10 +3690,12 @@ export type Database = {
         Args: { p_template_id: string }
         Returns: boolean
       }
-      format_shift_time: {
-        Args: { p_ends_at: string; p_starts_at: string }
-        Returns: string
-      }
+      format_shift_time:
+        | { Args: { p_ends_at: string; p_starts_at: string }; Returns: string }
+        | {
+            Args: { p_ends_at: string; p_site_id: string; p_starts_at: string }
+            Returns: string
+          }
       get_assessment_for_officer: {
         Args: { p_assessment_id: string }
         Returns: Json
@@ -3630,6 +3716,7 @@ export type Database = {
         }
         Returns: number
       }
+      has_mfa: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_active_user: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_conversation_folder_member: {
         Args: { p_folder: string }
@@ -3641,6 +3728,7 @@ export type Database = {
       }
       is_locked_date: { Args: { p_date: string }; Returns: boolean }
       is_staff: { Args: Record<PropertyKey, never>; Returns: boolean }
+      is_staff_emergency: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_valid_time_zone: { Args: { p_name: string }; Returns: boolean }
       lesson_assigned_to: {
         Args: { p_lesson_id: string; p_user: string }
@@ -3698,6 +3786,10 @@ export type Database = {
           type: Database["public"]["Enums"]["conversation_type"]
           unread_count: number
         }[]
+      }
+      live_role: {
+        Args: Record<PropertyKey, never>
+        Returns: Database["public"]["Enums"]["user_role"]
       }
       lock_pay_period: {
         Args: { p_period_id: string }
@@ -4103,6 +4195,10 @@ export type Database = {
         Args: { p_assessment_id: string; p_questions: Json }
         Returns: string[]
       }
+      security_alert_sweep: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
       shift_handover: {
         Args: { p_shift_id: string }
         Returns: {
@@ -4113,7 +4209,10 @@ export type Database = {
           officer_name: string
         }[]
       }
-      shift_work_date: { Args: { p_starts_at: string }; Returns: string }
+      shift_work_date:
+        | { Args: { p_starts_at: string }; Returns: string }
+        | { Args: { p_site_id: string; p_starts_at: string }; Returns: string }
+      site_time_zone: { Args: { p_site_id: string }; Returns: string }
       sos_contacts_for_me: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -4189,6 +4288,8 @@ export type Database = {
         Returns: string
       }
       sos_staff_targets: { Args: { p_except: string }; Returns: string[] }
+      staff_sees_officer: { Args: { p_officer_id: string }; Returns: boolean }
+      staff_sees_site: { Args: { p_site_id: string }; Returns: boolean }
       start_direct_conversation: {
         Args: { p_user_id: string }
         Returns: string
@@ -4238,6 +4339,8 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      supervises_client: { Args: { p_client_id: string }; Returns: boolean }
+      supervises_dar: { Args: { p_report_id: string }; Returns: boolean }
       supervises_form_submission: {
         Args: { p_assignment_id: string; p_officer_id: string }
         Returns: boolean
@@ -4246,8 +4349,16 @@ export type Database = {
         Args: { p_name: string }
         Returns: boolean
       }
+      supervises_incident: { Args: { p_incident_id: string }; Returns: boolean }
       supervises_officer: { Args: { p_officer_id: string }; Returns: boolean }
+      supervises_post_order: { Args: { p_order_id: string }; Returns: boolean }
+      supervises_shift: { Args: { p_shift_id: string }; Returns: boolean }
       supervises_site: { Args: { p_site_id: string }; Returns: boolean }
+      supervises_timesheet_entry: {
+        Args: { p_entry_id: string }
+        Returns: boolean
+      }
+      try_uuid: { Args: { p: string }; Returns: string }
       upload_is_clean: {
         Args: { p_bucket: string; p_name: string }
         Returns: boolean
@@ -4368,21 +4479,37 @@ export type Database = {
         }
         Returns: number
       }
-      welfare_interval_minutes: {
-        Args: { p_at: string; p_policy_id: string }
-        Returns: number[]
-      }
-      welfare_is_night: {
-        Args: {
-          p_at: string
-          p_policy: Omit<
-            Database["public"]["Tables"]["welfare_check_policies"]["Row"],
-            Database["public"]["Tables"]["welfare_check_policies"]["ComputedFields"]
-          >
-        }
-        Returns: boolean
-      }
-      welfare_local_time: { Args: { p_at: string }; Returns: string }
+      welfare_interval_minutes:
+        | { Args: { p_at: string; p_policy_id: string }; Returns: number[] }
+        | {
+            Args: { p_at: string; p_policy_id: string; p_site_id: string }
+            Returns: number[]
+          }
+      welfare_is_night:
+        | {
+            Args: {
+              p_at: string
+              p_policy: Omit<
+                Database["public"]["Tables"]["welfare_check_policies"]["Row"],
+                Database["public"]["Tables"]["welfare_check_policies"]["ComputedFields"]
+              >
+            }
+            Returns: boolean
+          }
+        | {
+            Args: {
+              p_at: string
+              p_policy: Omit<
+                Database["public"]["Tables"]["welfare_check_policies"]["Row"],
+                Database["public"]["Tables"]["welfare_check_policies"]["ComputedFields"]
+              >
+              p_site_id: string
+            }
+            Returns: boolean
+          }
+      welfare_local_time:
+        | { Args: { p_at: string }; Returns: string }
+        | { Args: { p_at: string; p_site_id: string }; Returns: string }
       welfare_log: {
         Args: {
           p_at: string

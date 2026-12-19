@@ -39,7 +39,7 @@ import {
   requestLocationPermission,
 } from '@/lib/location';
 import { checkPostOrders, isAcknowledged, postOrderKeys } from '@/lib/post-orders';
-import type { CompanySettings, MyShift } from '@/lib/shifts';
+import { type CompanySettings, type MyShift, shiftZone } from '@/lib/shifts';
 import { brand, fx } from '@/lib/theme';
 
 /** Re-render every 30 s so the button appears / changes as shift times pass. */
@@ -90,6 +90,8 @@ export function ClockPanel({
   const [note, setNote] = useState('');
   const noteRef = useRef('');
   const action = clockActionFor(shift, settings, pending, now);
+  // Times in the site's local time (phase 23a), else the company's.
+  const zone = shiftZone(shift, settings);
   const siteName = shift.site?.name ?? 'the site';
   const queuedHere = pending.filter((q) => q.input.p_shift_id === shift.id);
 
@@ -105,7 +107,7 @@ export function ClockPanel({
         const confirmed = await new Promise<boolean>((resolve) =>
           Alert.alert(
             'Clock out early?',
-            `This shift ends at ${toZoned(shift.endsAt, settings.timeZone).time}. Clocking out now will be flagged as leaving early.`,
+            `This shift ends at ${toZoned(shift.endsAt, zone).time}. Clocking out now will be flagged as leaving early.`,
             [
               { text: 'Cancel', style: 'cancel', onPress: () => resolve(false) },
               { text: 'Clock out', style: 'destructive', onPress: () => resolve(true) },
@@ -223,9 +225,8 @@ export function ClockPanel({
   }
 
   function toMessage(outcome: SubmitOutcome, type: AttendanceType): ClockMessage {
-    if (outcome.kind === 'recorded') return describeEvent(outcome.event, shift, settings.timeZone);
-    if (outcome.kind === 'queued')
-      return describeQueued(type, outcome.deviceTime, settings.timeZone);
+    if (outcome.kind === 'recorded') return describeEvent(outcome.event, shift, zone);
+    if (outcome.kind === 'queued') return describeQueued(type, outcome.deviceTime, zone);
     return {
       tone: 'error',
       title: `Couldn’t ${NOUN[type]}`,
@@ -255,7 +256,7 @@ export function ClockPanel({
             .map(
               (q) =>
                 `Your ${q.input.p_type === 'clock_in' ? 'clock-in' : 'clock-out'} at ${
-                  toZoned(q.input.p_device_time!, settings.timeZone).time
+                  toZoned(q.input.p_device_time!, zone).time
                 }`,
             )
             .join(' and ')}{' '}
@@ -294,7 +295,7 @@ export function ClockPanel({
           siteId={shift.site.id}
           siteName={siteName}
           userId={userId}
-          timeZone={settings.timeZone}
+          timeZone={zone}
           onDone={() => void withLocation('clock_in')}
           onCancel={() => setStep({ kind: 'idle' })}
         />
@@ -541,22 +542,18 @@ export function ClockQueueStatus({
     <View className="gap-3">
       {reports.map((r) => {
         const shift = shifts.find((s) => s.id === r.item.input.p_shift_id) ?? null;
+        const zone = shift ? shiftZone(shift, settings) : settings.timeZone;
         const type = r.item.input.p_type;
         const message: ClockMessage =
           r.outcome === 'sent'
-            ? describeEvent(r.event, shift, settings.timeZone)
+            ? describeEvent(r.event, shift, zone)
             : r.outcome === 'duplicate'
               ? {
                   tone: 'success',
                   title: `Your ${type === 'clock_in' ? 'clock-in' : 'clock-out'} was already recorded`,
                   lines: [],
                 }
-              : describeRefusedQueued(
-                  type,
-                  r.item.input.p_device_time,
-                  r.message,
-                  settings.timeZone,
-                );
+              : describeRefusedQueued(type, r.item.input.p_device_time, r.message, zone);
         return <MessageCard key={r.id} message={message} onDismiss={() => dismissReport(r.id)} />;
       })}
 

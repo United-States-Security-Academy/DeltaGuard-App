@@ -8,6 +8,7 @@ import { Button, Field, FormMessage, Select, Textarea } from '@/components/ui';
 import { createSite, updateSite } from './actions';
 import { MapPicker, roundCoord } from './map-picker';
 import type { SiteValues } from './site-values';
+import { TimeZoneField, zoneAt } from './time-zone-field';
 
 type ContactRow = { name: string; role: string; phone: string; email: string };
 
@@ -19,10 +20,13 @@ export function SiteForm({
   values,
   clients,
   fallbackCenter,
+  companyZone,
 }: {
   values: SiteValues;
   clients: { id: string; name: string }[] | null;
   fallbackCenter: [number, number] | null;
+  /** settings.time_zone: what a site without its own zone uses. */
+  companyZone: string;
 }) {
   const editing = Boolean(values.id);
   const [state, action, pending] = useActionState(editing ? updateSite : createSite, null);
@@ -45,6 +49,11 @@ export function SiteForm({
   const parsedLat = parseCoord(lat, 90);
   const parsedLng = parseCoord(lng, 180);
   const pin = parsedLat !== null && parsedLng !== null;
+  // A new site takes the zone of its pin until the admin picks one; a saved
+  // site keeps its zone (the field offers the pin's zone when it differs).
+  const [zoneChoice, setZoneChoice] = useState<string | null>(editing ? values.timeZone : null);
+  const detectedZone = pin ? zoneAt(parsedLat, parsedLng) : null;
+  const zone = zoneChoice ?? detectedZone ?? '';
   const radiusNumber = Math.min(5000, Math.max(25, Number(radius) || DEFAULT_CLOCK_IN_RADIUS_M));
 
   function pick(latitude: number, longitude: number, focus = false) {
@@ -143,6 +152,17 @@ export function SiteForm({
           onChange={(e) => setRadius(e.target.value)}
           aria-label="Clock-in radius"
           className="accent-amber-500"
+        />
+        <TimeZoneField
+          value={zone}
+          onChange={setZoneChoice}
+          initial={values.timeZone}
+          companyZone={companyZone}
+          detected={detectedZone}
+          // Only admins get the client list, and only admins may change the zone.
+          editable={clients !== null}
+          existing={editing}
+          error={err.time_zone}
         />
         {pin ? (
           <button

@@ -16,7 +16,7 @@ import { requireAdmin, requireStaff } from '@/lib/auth';
 import { json, text } from '@/lib/form-data';
 import { createClient } from '@/lib/supabase/server';
 
-import { getTimeZone } from '../schedule/data';
+import { getTimeZone, siteZoneOr } from '../schedule/data';
 import { publicMessage } from '@/lib/server-errors';
 
 // Timesheets: corrections and approval (admins and supervisors), pay periods
@@ -105,7 +105,21 @@ export async function correctEntry(_prev: ActionState, fd: FormData): Promise<Ac
   if (!parsed.success) return invalid(parsed.error);
 
   const supabase = await createClient();
-  const times = correctionInstants(parsed.data, await getTimeZone(supabase));
+  // The form shows the entry's site-local times, so read them back in that zone.
+  const [entry, companyZone] = await Promise.all([
+    supabase
+      .from('timesheet_entries')
+      .select('sites(time_zone)')
+      .eq('id', parsed.data.entry_id)
+      .maybeSingle(),
+    getTimeZone(supabase),
+  ]);
+  if (entry.error) return failed(entry.error);
+  if (!entry.data) return { ok: false, message: 'This entry no longer exists.' };
+  const times = correctionInstants(
+    parsed.data,
+    siteZoneOr(entry.data.sites?.time_zone, companyZone),
+  );
   if (!times.ok) {
     return { ok: false, message: times.message, fieldErrors: { [times.field]: times.message } };
   }

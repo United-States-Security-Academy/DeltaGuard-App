@@ -15,6 +15,8 @@ export type SiteValues = {
   emergencyInstructions: string;
   contacts: SiteContact[];
   active: boolean;
+  /** The site's own IANA zone; '' = the company zone. */
+  timeZone: string;
 };
 
 export const EMPTY_SITE: SiteValues = {
@@ -27,4 +29,5 @@ export const EMPTY_SITE: SiteValues = {
   emergencyInstructions: '',
   contacts: [],
   active: true,
+  timeZone: '',
 };

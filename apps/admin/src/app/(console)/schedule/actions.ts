@@ -23,6 +23,7 @@ import { createClient } from '@/lib/supabase/server';
 import {
   findLicenceWarnings,
   findOverlaps,
+  getSiteTimeZone,
   getTimeZone,
   type LicenceWarning,
   type OverlapWarning,
@@ -144,7 +145,11 @@ export async function checkShift(raw: {
   if (!parsed.success || (exclude && !exclude.success)) return null;
 
   const supabase = await createClient();
-  const timeZone = await getTimeZone(supabase);
+  // Times are typed in the SITE's local time (phase 23a).
+  const [timeZone, companyZone] = await Promise.all([
+    getSiteTimeZone(supabase, parsed.data.site_id),
+    getTimeZone(supabase),
+  ]);
   const result = validOccurrences(parsed.data, timeZone);
   if (!result.ok) {
     return {
@@ -155,7 +160,13 @@ export async function checkShift(raw: {
     };
   }
   const [overlaps, licences, problem] = await Promise.all([
-    findOverlaps(supabase, parsed.data.officer_id, result.occurrences, timeZone, exclude?.data?.id),
+    findOverlaps(
+      supabase,
+      parsed.data.officer_id,
+      result.occurrences,
+      companyZone,
+      exclude?.data?.id,
+    ),
     findLicenceWarnings(
       supabase,
       parsed.data.officer_id,
@@ -177,7 +188,11 @@ export async function createShift(_prev: ActionState, fd: FormData): Promise<Act
   const input = parsed.data;
 
   const supabase = await createClient();
-  const timeZone = await getTimeZone(supabase);
+  // Times are typed in the SITE's local time (phase 23a).
+  const [timeZone, companyZone] = await Promise.all([
+    getSiteTimeZone(supabase, input.site_id),
+    getTimeZone(supabase),
+  ]);
   const result = validOccurrences(input, timeZone);
   if (!result.ok) return result.error;
 
@@ -186,7 +201,7 @@ export async function createShift(_prev: ActionState, fd: FormData): Promise<Act
 
   let occurrences: ShiftTimes[] = result.occurrences;
   const [overlaps, licences] = await Promise.all([
-    findOverlaps(supabase, input.officer_id, occurrences, timeZone),
+    findOverlaps(supabase, input.officer_id, occurrences, companyZone),
     findLicenceWarnings(
       supabase,
       input.officer_id,
@@ -247,7 +262,11 @@ export async function updateShift(_prev: ActionState, fd: FormData): Promise<Act
     };
   }
 
-  const timeZone = await getTimeZone(supabase);
+  // Times are typed in the SITE's local time (phase 23a).
+  const [timeZone, companyZone] = await Promise.all([
+    getSiteTimeZone(supabase, input.site_id),
+    getTimeZone(supabase),
+  ]);
   const result = validOccurrences(input, timeZone);
   if (!result.ok) return result.error;
   const [occurrence] = result.occurrences;
@@ -257,7 +276,7 @@ export async function updateShift(_prev: ActionState, fd: FormData): Promise<Act
   if (problem) return { ok: false, message: problem, fieldErrors: { officer_id: problem } };
 
   const [overlaps, licences] = await Promise.all([
-    findOverlaps(supabase, input.officer_id, [occurrence], timeZone, id.data.id),
+    findOverlaps(supabase, input.officer_id, [occurrence], companyZone, id.data.id),
     findLicenceWarnings(supabase, input.officer_id, [occurrence.date]),
   ]);
   if (overlaps.length > 0) return { ok: false, message: overlapMessage(overlaps) };

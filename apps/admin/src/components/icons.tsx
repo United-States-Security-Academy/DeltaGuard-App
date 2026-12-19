@@ -132,6 +132,14 @@ export const SettingsIcon = (p: IconProps) => (
   </Icon>
 );
 
+/** Clipboard with lines: the audit log. */
+export const AuditIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <rect x="5" y="4" width="14" height="17" rx="2" />
+    <path d="M9 4V3h6v1M9 10h6M9 14h6M9 18h3" />
+  </Icon>
+);
+
 export const SearchIcon = (p: IconProps) => (
   <Icon {...p}>
     <circle cx="11" cy="11" r="7" />

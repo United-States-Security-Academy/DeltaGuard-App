@@ -10,7 +10,7 @@ import { requireStaff } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 
 import { formatWhen } from '../../../incidents/data';
-import { getTimeZone } from '../../../schedule/data';
+import { getTimeZone, siteZoneOr } from '../../../schedule/data';
 import { LiveRefresh, type LiveTable } from '../../../schedule/live-refresh';
 import {
   describeWelfareStep,
@@ -44,7 +44,7 @@ async function CheckDetail({ params }: { params: PageProps<'/welfare/checks/[id]
   const id = z.uuid().safeParse((await params).id);
   if (!id.success) notFound();
   const supabase = await createClient();
-  const timeZone = await getTimeZone(supabase);
+  const companyZone = await getTimeZone(supabase);
 
   const [check, outbox] = await Promise.all([
     supabase
@@ -53,7 +53,7 @@ async function CheckDetail({ params }: { params: PageProps<'/welfare/checks/[id]
         `*, officer:profiles!welfare_checks_officer_id_fkey(id, full_name, phone),
          resolver:profiles!welfare_checks_resolved_by_fkey(full_name),
          acknowledger:profiles!welfare_checks_acknowledged_by_fkey(full_name),
-         sites(id, name), shifts(id, starts_at, ends_at)`,
+         sites(id, name, time_zone), shifts(id, starts_at, ends_at)`,
       )
       .eq('id', id.data)
       .maybeSingle(),
@@ -69,6 +69,8 @@ async function CheckDetail({ params }: { params: PageProps<'/welfare/checks/[id]
   const c = check.data;
   if (!c) notFound();
 
+  // In the site's local time (night hours are judged in it too; phase 23a).
+  const timeZone = siteZoneOr(c.sites?.time_zone, companyZone);
   const when = (iso: string | null) => (iso ? formatWhen(iso, timeZone) : '—');
   const log = (Array.isArray(c.escalation_log) ? c.escalation_log : []) as LogEntry[];
   const policy = (c.policy ?? {}) as Record<string, unknown>;

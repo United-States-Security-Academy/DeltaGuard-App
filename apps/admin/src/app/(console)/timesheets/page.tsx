@@ -6,6 +6,8 @@ import {
   formatDayShort,
   formatMinutes,
   todayInZone,
+  zoneAbbreviation,
+  zoneLongName,
 } from '@deltaguard/shared';
 import Form from 'next/form';
 import Link from 'next/link';
@@ -19,7 +21,15 @@ import { createClient } from '@/lib/supabase/server';
 
 import { getTimeZone } from '../schedule/data';
 import { deletePayPeriod, lockPayPeriod } from './actions';
-import { attention, type Entry, loadEntries, loadPeriods, pickPeriod, zoned } from './data';
+import {
+  attention,
+  type Entry,
+  entryZone,
+  loadEntries,
+  loadPeriods,
+  pickPeriod,
+  zoned,
+} from './data';
 import { type GridRow, TimesheetGrid } from './grid';
 import { NewPeriodForm } from './new-period-form';
 import { caughtMessage } from '@/lib/server-errors';
@@ -292,8 +302,9 @@ async function TimesheetsContent({
 
       {gridRows.length > 0 ? <TimesheetGrid rows={gridRows} locked={locked} /> : null}
       <p className="text-xs text-slate-500">
-        Times are in {timeZone}. A shift belongs to the day it starts, so a night shift appears
-        once, on its first day, with all its hours; &ldquo;+1&rdquo; marks a time on the next day.
+        Times are local to each site (sites outside {zoneLongName(timeZone)} show their zone next to
+        the name). A shift belongs to the day it starts at its site, so a night shift appears once,
+        on its first day, with all its hours; &ldquo;+1&rdquo; marks a time on the next day.
       </p>
     </>
   );
@@ -318,7 +329,13 @@ function daysAfter(from: string, to: string): number {
   return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
 }
 
-function toGridRow(e: Entry, timeZone: string, userId: string, locked: boolean): GridRow {
+function toGridRow(e: Entry, companyZone: string, userId: string, locked: boolean): GridRow {
+  // Shown and corrected in the site's local time; the audit timestamp in company time.
+  const timeZone = entryZone(e, companyZone);
+  const zoneTag =
+    timeZone === companyZone
+      ? null
+      : zoneAbbreviation(timeZone, e.shifts?.starts_at ?? e.clock_in_at ?? new Date());
   const own = e.officer_id === userId;
   const missingOut = Boolean(e.clock_in_at) && !e.clock_out_at;
   const blocked = locked
@@ -339,7 +356,7 @@ function toGridRow(e: Entry, timeZone: string, userId: string, locked: boolean):
     id: e.id,
     date: formatDayShort(e.work_date),
     officer: e.officer?.full_name ?? 'Officer',
-    site: e.sites?.name ?? 'Site',
+    site: zoneTag ? `${e.sites?.name ?? 'Site'} (${zoneTag})` : (e.sites?.name ?? 'Site'),
     scheduled: e.shifts
       ? `${clock(e.shifts.starts_at, e.work_date, timeZone)}–${clock(e.shifts.ends_at, e.work_date, timeZone)}`
       : '—',
@@ -367,7 +384,7 @@ function toGridRow(e: Entry, timeZone: string, userId: string, locked: boolean):
       out_time: outZ?.time ?? '16:00',
     },
     corrections: e.timesheet_corrections.map((c) => {
-      const when = zoned(c.corrected_at, timeZone)!;
+      const when = zoned(c.corrected_at, companyZone)!;
       return {
         id: c.id,
         when: `${formatDate(when.date)} ${when.time}`,

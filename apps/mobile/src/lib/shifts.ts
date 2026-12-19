@@ -1,6 +1,7 @@
 import {
   type AttendanceType,
   DEFAULT_TIME_ZONE,
+  zoneAbbreviation,
   parseSiteContacts,
   type ShiftStatus,
   type SiteContact,
@@ -48,6 +49,8 @@ export type MyShift = {
   acknowledgedAt: string | null;
   /** null if the officer is no longer assigned to the site (RLS hides it). */
   site: ShiftSite | null;
+  /** The site's own time zone (phase 23a); null = the company zone. Use shiftZone(). */
+  timeZone: string | null;
   attendance: ShiftAttendance[];
 };
 
@@ -63,7 +66,7 @@ export function useMyShifts(userId: string) {
         .from('shifts')
         .select(
           `id, starts_at, ends_at, status, notes, acknowledged_at,
-           sites(id, name, address, latitude, longitude, clock_in_radius_m, emergency_instructions, site_contacts),
+           sites(id, name, address, latitude, longitude, clock_in_radius_m, emergency_instructions, site_contacts, time_zone),
            attendance_events(type, recorded_at, device_time, flags, accepted, distance_from_site_m)`,
         )
         .eq('officer_id', userId)
@@ -80,6 +83,7 @@ export function useMyShifts(userId: string) {
         status: s.status,
         notes: s.notes,
         acknowledgedAt: s.acknowledged_at,
+        timeZone: s.sites?.time_zone ?? null,
         site: s.sites
           ? {
               id: s.sites.id,
@@ -120,6 +124,23 @@ const DEFAULT_SETTINGS: CompanySettings = {
 };
 
 /** Company settings, or the defaults until (or if) they load. */
+/**
+ * The zone a shift's times are shown in: its site's (phase 23a), else the
+ * company's. Late/missed and the timesheet day are judged in it on the server.
+ */
+export function shiftZone(shift: Pick<MyShift, 'timeZone'>, settings: CompanySettings): string {
+  return shift.timeZone ?? settings.timeZone;
+}
+
+/** " MST" when the shift's zone isn't the company's, else "" (shown after times). */
+export function zoneSuffix(
+  shift: Pick<MyShift, 'timeZone' | 'startsAt'>,
+  settings: CompanySettings,
+): string {
+  const zone = shiftZone(shift, settings);
+  return zone === settings.timeZone ? '' : ` ${zoneAbbreviation(zone, shift.startsAt)}`;
+}
+
 export function useCompanySettings(): CompanySettings {
   const query = useQuery({
     queryKey: shiftKeys.settings,

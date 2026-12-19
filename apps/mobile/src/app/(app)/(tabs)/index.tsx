@@ -16,7 +16,15 @@ import { lessonState, useMyTraining } from '@/lib/training';
 import { useTrainingSync } from '@/lib/training-sync';
 import { useUnreadCount } from '@/lib/notifications';
 import { useSession } from '@/lib/session';
-import { acceptedEvent, type MyShift, useCompanySettings, useMyShifts } from '@/lib/shifts';
+import {
+  acceptedEvent,
+  type CompanySettings,
+  type MyShift,
+  shiftZone,
+  useCompanySettings,
+  useMyShifts,
+  zoneSuffix,
+} from '@/lib/shifts';
 import { canSeeTab } from '@/lib/tabs';
 import { brand, fx } from '@/lib/theme';
 
@@ -78,13 +86,13 @@ function ShiftNow({ userId }: { userId: string }) {
   return (
     <View className="gap-4">
       {shifts.isSuccess ? (
-        <StatusStrip current={current} next={next} onDuty={onDuty} timeZone={settings.timeZone} />
+        <StatusStrip current={current} next={next} onDuty={onDuty} settings={settings} />
       ) : null}
       {onDuty ? <DutyScreenCard /> : null}
       <ClockQueueStatus shifts={list} settings={settings} />
       {current ? (
         <>
-          <HandoverCard shift={current} timeZone={settings.timeZone} />
+          <HandoverCard shift={current} timeZone={shiftZone(current, settings)} />
           <ShiftCard shift={current} settings={settings} userId={userId} withClock />
         </>
       ) : next ? (
@@ -104,12 +112,12 @@ function StatusStrip({
   current,
   next,
   onDuty,
-  timeZone,
+  settings,
 }: {
   current: MyShift | null;
   next: MyShift | null;
   onDuty: boolean;
-  timeZone: string;
+  settings: CompanySettings;
 }) {
   const shift = current ?? next;
   const [state, detail] = onDuty
@@ -119,7 +127,7 @@ function StatusStrip({
       : [
           'OFF DUTY',
           next
-            ? `Next: ${dayLabel(next.startsAt, timeZone)} ${formatTimeRange(next.startsAt, next.endsAt, timeZone)}`
+            ? `Next: ${dayLabel(next.startsAt, shiftZone(next, settings))} ${formatTimeRange(next.startsAt, next.endsAt, shiftZone(next, settings))}${zoneSuffix(next, settings)}`
             : 'No upcoming shifts',
         ];
   const lit = onDuty || current !== null;

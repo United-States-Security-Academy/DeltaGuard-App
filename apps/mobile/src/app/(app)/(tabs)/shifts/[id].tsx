@@ -18,8 +18,10 @@ import {
   type CompanySettings,
   type MyShift,
   type ShiftAttendance,
+  shiftZone,
   useCompanySettings,
   useMyShifts,
+  zoneSuffix,
 } from '@/lib/shifts';
 import { brand, fx } from '@/lib/theme';
 
@@ -81,9 +83,12 @@ function ShiftDetail({ id, userId }: { id: string; userId: string }) {
     >
       <View className="gap-1">
         <Text className="text-xs font-semibold uppercase tracking-wider text-gold">
-          {dayLabel(shift.startsAt, settings.timeZone)}
+          {dayLabel(shift.startsAt, shiftZone(shift, settings))}
         </Text>
-        <Title>{formatTimeRange(shift.startsAt, shift.endsAt, settings.timeZone)}</Title>
+        <Title>
+          {formatTimeRange(shift.startsAt, shift.endsAt, shiftZone(shift, settings))}
+          {zoneSuffix(shift, settings)}
+        </Title>
         <View className="mt-1">
           <StatusBadge shift={shift} />
         </View>
@@ -94,7 +99,7 @@ function ShiftDetail({ id, userId }: { id: string; userId: string }) {
       ) : null}
 
       <ClockQueueStatus shifts={shifts.data ?? []} settings={settings} />
-      <HandoverCard shift={shift} timeZone={settings.timeZone} />
+      <HandoverCard shift={shift} timeZone={shiftZone(shift, settings)} />
       <ClockPanel shift={shift} settings={settings} userId={userId} />
       <ReportButton shift={shift} />
       <AcknowledgeButton shift={shift} userId={userId} />
@@ -108,7 +113,11 @@ function ShiftDetail({ id, userId }: { id: string; userId: string }) {
       ) : null}
 
       {shift.site && shift.status !== 'cancelled' ? (
-        <PostOrdersSection siteId={shift.site.id} userId={userId} timeZone={settings.timeZone} />
+        <PostOrdersSection
+          siteId={shift.site.id}
+          userId={userId}
+          timeZone={shiftZone(shift, settings)}
+        />
       ) : null}
 
       <SiteSection shift={shift} />
@@ -124,8 +133,12 @@ function Attendance({ shift, settings }: { shift: MyShift; settings: CompanySett
 
   return (
     <Card>
-      {clockIn ? <EventRow label="Clocked in" event={clockIn} settings={settings} /> : null}
-      {clockOut ? <EventRow label="Clocked out" event={clockOut} settings={settings} /> : null}
+      {clockIn ? (
+        <EventRow label="Clocked in" event={clockIn} timeZone={shiftZone(shift, settings)} />
+      ) : null}
+      {clockOut ? (
+        <EventRow label="Clocked out" event={clockOut} timeZone={shiftZone(shift, settings)} />
+      ) : null}
       {refused.length > 0 ? (
         <Notice tone="error">
           {refused.length === 1 ? 'One attempt' : `${refused.length} attempts`} from a phone that
@@ -139,11 +152,11 @@ function Attendance({ shift, settings }: { shift: MyShift; settings: CompanySett
 function EventRow({
   label,
   event,
-  settings,
+  timeZone,
 }: {
   label: string;
   event: ShiftAttendance;
-  settings: CompanySettings;
+  timeZone: string;
 }) {
   const delayed = event.flags.includes('delayed');
   const at = delayed && event.deviceTime ? event.deviceTime : event.recordedAt;
@@ -151,7 +164,7 @@ function EventRow({
     <View className="gap-1.5">
       <InfoRow
         label={label}
-        value={`${toZoned(at, settings.timeZone).time}${
+        value={`${toZoned(at, timeZone).time}${
           event.distanceM !== null ? ` · ${formatDistance(Number(event.distanceM))} from site` : ''
         }`}
       />

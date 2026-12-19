@@ -304,7 +304,7 @@ async function checkReceipts() {
 }
 
 // ---------------------------------------------------------------------------
-// Direct sends need the service role or a signed-in admin/supervisor
+// Direct sends need the service role or a signed-in admin/supervisor with MFA
 // ---------------------------------------------------------------------------
 
 async function mayCreate(request: Request): Promise<boolean> {
@@ -317,6 +317,8 @@ async function mayCreate(request: Request): Promise<boolean> {
     error ||
     claims?.employment_status !== 'active' ||
     (claims?.user_role !== 'admin' && claims?.user_role !== 'supervisor') ||
+    // Staff powers need MFA (phase 22), same rule as auth_role() in the database.
+    claims?.aal !== 'aal2' ||
     typeof claims.sub !== 'string'
   ) {
     return false;

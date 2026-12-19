@@ -38,8 +38,8 @@ import {
 import { useSession } from '@/lib/session';
 import {
   acceptedEvent,
-  type CompanySettings,
   type MyShift,
+  shiftZone,
   useCompanySettings,
   useMyShifts,
 } from '@/lib/shifts';
@@ -128,8 +128,8 @@ function ShiftReportView({ shiftId, userId }: { shiftId: string; userId: string 
         {shift ? (
           <View className="gap-1">
             <Text className="text-xs font-semibold uppercase tracking-wider text-gold">
-              {dayLabel(shift.startsAt, settings.timeZone)} ·{' '}
-              {formatTimeRange(shift.startsAt, shift.endsAt, settings.timeZone)}
+              {dayLabel(shift.startsAt, shiftZone(shift, settings))} ·{' '}
+              {formatTimeRange(shift.startsAt, shift.endsAt, shiftZone(shift, settings))}
             </Text>
             <Text className="text-2xl font-bold text-white">{shift.site?.name ?? 'Shift'}</Text>
           </View>
@@ -145,7 +145,12 @@ function ShiftReportView({ shiftId, userId }: { shiftId: string; userId: string 
           </Notice>
         )}
 
-        {data ? <Entries report={data} settings={settings} /> : null}
+        {data ? (
+          <Entries
+            report={data}
+            timeZone={shift ? shiftZone(shift, settings) : settings.timeZone}
+          />
+        ) : null}
       </ScrollView>
 
       {data && composing ? (
@@ -195,7 +200,7 @@ function QuickAdd({ onPick }: { onPick: (type: DarEntryType) => void }) {
   );
 }
 
-function Entries({ report, settings }: { report: ShiftReport; settings: CompanySettings }) {
+function Entries({ report, timeZone }: { report: ShiftReport; timeZone: string }) {
   return (
     <View className="gap-3">
       <SectionTitle>
@@ -204,7 +209,7 @@ function Entries({ report, settings }: { report: ShiftReport; settings: CompanyS
       {report.entries.length === 0 ? (
         <Body>Nothing logged yet. Use the buttons above to record patrols, visitors and more.</Body>
       ) : (
-        report.entries.map((e) => <EntryCard key={e.id} entry={e} timeZone={settings.timeZone} />)
+        report.entries.map((e) => <EntryCard key={e.id} entry={e} timeZone={timeZone} />)
       )}
     </View>
   );

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { DEFAULT_CLOCK_IN_RADIUS_M } from '../constants';
+import { isValidTimeZone } from '../time-zone';
 import { emailSchema } from './admin';
 import { optionalText } from './common';
 import { fullNameSchema, phoneSchema } from './user';
@@ -51,6 +52,16 @@ export const siteDetailsSchema = z
     path: ['longitude'],
   });
 export type SiteDetailsInput = z.infer<typeof siteDetailsSchema>;
+
+/**
+ * Admin-only: a site's own IANA time zone (phase 23a). Blank = the company zone.
+ * Shift times at the site are entered and shown in it; late/missed checks,
+ * reminders, welfare night hours and timesheet work dates use it.
+ */
+export const siteTimeZoneSchema = z.preprocess(
+  (v) => (typeof v === 'string' && v.trim() === '' ? null : v),
+  z.string().trim().max(64).refine(isValidTimeZone, 'Choose a time zone from the list').nullable(),
+);
 
 /** Admin-only: create a site (choosing its client). */
 export const siteCreateSchema = z.object({ client_id: z.uuid() }).and(siteDetailsSchema);

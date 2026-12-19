@@ -2,6 +2,8 @@ import 'server-only';
 
 import { attendanceFlagLabel, todayInZone, toZoned } from '@deltaguard/shared';
 
+import { siteZoneOr } from '../schedule/data';
+
 import type { createClient } from '@/lib/supabase/server';
 import { loadError } from '@/lib/server-errors';
 
@@ -29,7 +31,10 @@ export function pickPeriod(periods: Period[], requested: string | undefined, tim
   );
 }
 
-/** Every entry whose work date (company time zone) falls in the period. RLS applies. */
+/**
+ * Every entry whose work date falls in the period. RLS applies. The work date is
+ * the day the shift starts in its SITE's zone (phase 23a); the period is in company dates.
+ */
 export async function loadEntries(supabase: Supabase, period: Period) {
   const { data, error } = await supabase
     .from('timesheet_entries')
@@ -38,7 +43,7 @@ export async function loadEntries(supabase: Supabase, period: Period) {
        original_clock_in_at, original_clock_out_at, corrected_clock_in_at, corrected_clock_out_at,
        clock_in_at, clock_out_at,
        shifts(starts_at, ends_at),
-       sites(name, clients(name)),
+       sites(name, time_zone, clients(name)),
        officer:profiles!timesheet_entries_officer_id_fkey(full_name, officer_details(employee_number)),
        approver:profiles!timesheet_entries_approved_by_fkey(full_name),
        timesheet_corrections(id, previous_clock_in_at, previous_clock_out_at, new_clock_in_at,
@@ -64,7 +69,12 @@ export function attention(e: Entry): string[] {
   return out;
 }
 
-/** Date and time in the company zone, e.g. { date: '2026-01-06', time: '06:02' }. */
+/** The zone an entry's times are shown and corrected in: its site's, else the company's. */
+export function entryZone(e: Pick<Entry, 'sites'>, companyZone: string): string {
+  return siteZoneOr(e.sites?.time_zone, companyZone);
+}
+
+/** Date and time in the given zone, e.g. { date: '2026-01-06', time: '06:02' }. */
 export function zoned(iso: string | null, timeZone: string) {
   return iso ? toZoned(iso, timeZone) : null;
 }

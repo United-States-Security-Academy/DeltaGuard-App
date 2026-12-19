@@ -10,6 +10,7 @@ import { createClient } from '@/lib/supabase/server';
 import { fallbackMapCenter } from '../data';
 import { SiteForm } from '../site-form';
 import { EMPTY_SITE } from '../site-values';
+import { getTimeZone } from '../../schedule/data';
 
 export default function NewSitePage({ searchParams }: PageProps<'/sites/new'>) {
   return (
@@ -38,9 +39,10 @@ async function NewSiteContent({
     .parse((await searchParams).client);
 
   const supabase = await createClient();
-  const [clients, center] = await Promise.all([
+  const [clients, center, companyZone] = await Promise.all([
     supabase.from('clients').select('id, name').order('name'),
     fallbackMapCenter(supabase),
+    getTimeZone(supabase),
   ]);
   const list = clients.data ?? [];
 
@@ -64,6 +66,7 @@ async function NewSiteContent({
         }}
         clients={list}
         fallbackCenter={center}
+        companyZone={companyZone}
       />
     </Card>
   );

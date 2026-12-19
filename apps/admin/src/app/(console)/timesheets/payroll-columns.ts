@@ -17,12 +17,13 @@ export type PayrollColumn = {
   header: string;
   /** Width in the XLSX (characters). */
   width: number;
-  value: (row: Entry, ctx: { timeZone: string }) => PayrollCell;
+  /** ctx.timeZone = the entry's site zone; ctx.companyZone = the company's. */
+  value: (row: Entry, ctx: { timeZone: string; companyZone: string }) => PayrollCell;
 };
 
 const time = (iso: string | null, timeZone: string) => (iso ? toZoned(iso, timeZone) : null);
 
-/** "2026-01-06 06:02" in the company time zone. */
+/** "2026-01-06 06:02" in the given zone. */
 const stamp = (iso: string | null, timeZone: string) => {
   const z = time(iso, timeZone);
   return z ? `${z.date} ${z.time}` : null;
@@ -38,6 +39,8 @@ export const PAYROLL_COLUMNS: PayrollColumn[] = [
   { header: 'Site', width: 24, value: (r) => r.sites?.name ?? null },
   { header: 'Client', width: 24, value: (r) => r.sites?.clients?.name ?? null },
   { header: 'Work date', width: 12, value: (r) => r.work_date },
+  // Shift and clock times below are local to the site, in this zone.
+  { header: 'Time zone', width: 20, value: (_r, c) => c.timeZone },
   {
     header: 'Scheduled start',
     width: 17,
@@ -73,5 +76,5 @@ export const PAYROLL_COLUMNS: PayrollColumn[] = [
   },
   { header: 'Flags', width: 24, value: (r) => r.flags.join(', ') || null },
   { header: 'Approved by', width: 22, value: (r) => r.approver?.full_name ?? null },
-  { header: 'Approved at', width: 17, value: (r, c) => stamp(r.approved_at, c.timeZone) },
+  { header: 'Approved at', width: 17, value: (r, c) => stamp(r.approved_at, c.companyZone) },
 ];
