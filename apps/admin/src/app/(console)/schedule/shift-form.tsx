@@ -1,6 +1,12 @@
 'use client';
 
-import { addDaysIso, formatDate, SHIFT_REPEAT_MAX_WEEKS } from '@deltaguard/shared';
+import {
+  addDaysIso,
+  formatDate,
+  SHIFT_REPEAT_MAX_WEEKS,
+  zoneAbbreviation,
+  zoneLongName,
+} from '@deltaguard/shared';
 import { type ReactNode, useActionState, useEffect, useState } from 'react';
 
 import { Button, Field, FormMessage, Select, Textarea } from '@/components/ui';
@@ -18,9 +24,12 @@ export type ShiftFormValues = {
 
 type Option = { id: string; name: string };
 
+/** A site choice; timeZone = the zone its shift times are typed in (site, else company). */
+type SiteChoice = Option & { clientName: string | null; timeZone?: string };
+
 /**
- * Create or edit a shift. Times are wall-clock times in the company time
- * zone; an end time at or before the start means it ends the next day.
+ * Create or edit a shift. Times are wall-clock times in the SITE's time
+ * zone (its own, else the company zone; phase 23a); an end time at or before the start means it ends the next day.
  * While the form is filled in it asks the server what would go wrong
  * (overlaps, expired licences, officer not assigned) and shows it before
  * Save. The server re-checks everything on submit.
@@ -37,11 +46,12 @@ export function ShiftForm({
   /** Set when editing. */
   shiftId?: string;
   initial: ShiftFormValues;
-  sites: (Option & { clientName: string | null })[];
+  sites: SiteChoice[];
   officers: Option[];
   /** site id → ids of officers assigned there */
   assignments: Record<string, string[]>;
   view: 'site' | 'officer';
+  /** Company zone: used until a site is chosen, and for sites without their own. */
   timeZone: string;
 }) {
   const editing = shiftId !== undefined;
@@ -92,6 +102,9 @@ export function ShiftForm({
   );
   const overnight = values.start_time && values.end_time && values.end_time <= values.start_time;
   const repeating = !editing && values.repeat_weeks > 1;
+  const site = sites.find((s) => s.id === values.site_id);
+  const zone = site?.timeZone ?? timeZone;
+  const otherZone = zone !== timeZone;
 
   return (
     <form action={formAction} className="flex flex-col gap-5">
@@ -228,7 +241,17 @@ export function ShiftForm({
       </div>
 
       <p className="-mt-2 text-xs text-slate-500">
-        Times are in {timeZone.replace('_', ' ')} time.
+        {site ? (
+          <>
+            Times are local to {site.name}:{' '}
+            <span className={otherZone ? 'font-semibold text-accent-ink' : undefined}>
+              {zoneLongName(zone)} ({zoneAbbreviation(zone)})
+            </span>
+            {otherZone ? ', not the company zone.' : '.'}
+          </>
+        ) : (
+          <>Times are local to the site you choose.</>
+        )}
         {repeating && values.date
           ? ` Creates ${values.repeat_weeks} shifts, the last on ${formatDate(addDaysIso(values.date, (values.repeat_weeks - 1) * 7))}.`
           : null}
@@ -261,7 +284,7 @@ export function ShiftForm({
   );
 }
 
-function SiteOption({ site }: { site: Option & { clientName: string | null } }) {
+function SiteOption({ site }: { site: SiteChoice }) {
   return (
     <option value={site.id}>
       {site.name}

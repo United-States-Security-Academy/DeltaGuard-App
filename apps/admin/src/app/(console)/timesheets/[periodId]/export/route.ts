@@ -9,7 +9,7 @@ import { csvCell, neutralizeFormula } from '@/lib/csv';
 import { createClient } from '@/lib/supabase/server';
 
 import { getTimeZone } from '../../../schedule/data';
-import { type Entry, loadEntries, loadPeriods } from '../../data';
+import { type Entry, entryZone, loadEntries, loadPeriods } from '../../data';
 import { PAYROLL_COLUMNS, type PayrollCell } from '../../payroll-columns';
 
 /**
@@ -55,7 +55,11 @@ export async function GET(
         (a.officer?.full_name ?? '').localeCompare(b.officer?.full_name ?? '') ||
         a.work_date.localeCompare(b.work_date),
     );
-  const rows = entries.map((e) => PAYROLL_COLUMNS.map((c) => c.value(e, { timeZone })));
+  const rows = entries.map((e) =>
+    PAYROLL_COLUMNS.map((c) =>
+      c.value(e, { timeZone: entryZone(e, timeZone), companyZone: timeZone }),
+    ),
+  );
   const name = `deltacon-payroll-${period.starts_on}-to-${period.ends_on}`;
   const headers = { 'Cache-Control': 'no-store' };
   const audited = await recordAudit(

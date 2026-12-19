@@ -1,6 +1,6 @@
 import 'server-only';
 
-import { formatDate, toZoned } from '@deltaguard/shared';
+import { formatDate, toZoned, zoneAbbreviation } from '@deltaguard/shared';
 
 import type { createClient } from '@/lib/supabase/server';
 import { loadError } from '@/lib/server-errors';
@@ -14,7 +14,7 @@ export async function loadIncident(supabase: Supabase, id: string) {
       .from('incidents')
       .select(
         `*,
-         sites(name, address, clients(name)),
+         sites(name, address, time_zone, clients(name)),
          officer:profiles!incidents_officer_id_fkey(full_name, phone),
          reviewer:profiles!incidents_reviewer_id_fkey(full_name),
          shifts(starts_at, ends_at),
@@ -37,7 +37,8 @@ export async function loadIncident(supabase: Supabase, id: string) {
 
 export type LoadedIncident = NonNullable<Awaited<ReturnType<typeof loadIncident>>>;
 
+/** "6 Jan 2026 06:02 CST": with the zone, since a report may be in its site's zone. */
 export function formatWhen(iso: string, timeZone: string): string {
   const zoned = toZoned(iso, timeZone);
-  return `${formatDate(zoned.date)} ${zoned.time}`;
+  return `${formatDate(zoned.date)} ${zoned.time} ${zoneAbbreviation(timeZone, iso)}`;
 }

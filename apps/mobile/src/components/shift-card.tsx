@@ -16,12 +16,14 @@ import {
   acceptedEvent,
   type CompanySettings,
   type MyShift,
+  shiftZone,
   STATUS_LABELS,
   useAcknowledgeShift,
+  zoneSuffix,
 } from '@/lib/shifts';
 import { brand } from '@/lib/theme';
 
-/** "Today", "Tomorrow" or "Mon 5 Jan", in the company time zone. */
+/** "Today", "Tomorrow" or "Mon 5 Jan", in the given zone (a shift's: shiftZone()). */
 export function dayLabel(iso: string, timeZone: string, now: Date = new Date()): string {
   const day = toZoned(iso, timeZone).date;
   const today = todayInZone(timeZone, now);
@@ -90,7 +92,8 @@ export function ShiftCard({
   /** Show the Clock in / out button (the current shift). */
   withClock?: boolean;
 }) {
-  const tz = settings.timeZone;
+  // The site's local time (phase 23a).
+  const tz = shiftZone(shift, settings);
   const cancelled = shift.status === 'cancelled';
 
   return (
@@ -109,6 +112,7 @@ export function ShiftCard({
             className={`text-xl font-bold ${cancelled ? 'text-white/50 line-through' : 'text-white'}`}
           >
             {formatTimeRange(shift.startsAt, shift.endsAt, tz)}
+            {zoneSuffix(shift, settings)}
           </Text>
           <Text className="text-base text-white/85">{shift.site?.name ?? 'Site unavailable'}</Text>
           {shift.site?.address ? (

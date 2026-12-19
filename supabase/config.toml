@@ -454,6 +454,11 @@ verify_jwt = false
 [functions.device-integrity]
 verify_jwt = false
 
+# Called by the database only (audit trigger and pg_cron), with the shared
+# secret header; emails admins about high-risk audit events (phase 22c).
+[functions.security-alert]
+verify_jwt = false
+
 [functions.analyze-photo]
 verify_jwt = false
 import_map = "./functions/analyze-photo/deno.json"

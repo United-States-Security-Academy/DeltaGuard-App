@@ -4,7 +4,7 @@ import { addDaysIso, fromZoned, type ShiftStatus, todayInZone } from '@deltaguar
 
 import type { createClient } from '@/lib/supabase/server';
 
-import { expiredOn, licenceExpiries } from '../data';
+import { expiredOn, licenceExpiries, siteZoneOr } from '../data';
 import { loadFailed } from '@/lib/server-errors';
 
 type Supabase = Awaited<ReturnType<typeof createClient>>;
@@ -18,6 +18,8 @@ export type BoardRow = {
   officerName: string;
   phone: string | null;
   siteName: string;
+  /** The site's zone: times on the board are shown in it (phase 23a). */
+  zone: string;
   startsAt: string;
   endsAt: string;
   status: ShiftStatus;
@@ -65,7 +67,7 @@ export async function loadTodayBoard(
   const shifts = await supabase
     .from('shifts')
     .select(
-      'id, officer_id, starts_at, ends_at, status, sites(name), officer:profiles!shifts_officer_id_fkey(full_name, phone)',
+      'id, officer_id, starts_at, ends_at, status, sites(name, time_zone), officer:profiles!shifts_officer_id_fkey(full_name, phone)',
     )
     .neq('status', 'cancelled')
     .lt('starts_at', dayEnd)
@@ -124,6 +126,7 @@ export async function loadTodayBoard(
       officerName: s.officer?.full_name ?? 'Unnamed officer',
       phone: s.officer?.phone ?? null,
       siteName: s.sites?.name ?? 'Unknown site',
+      zone: siteZoneOr(s.sites?.time_zone, timeZone),
       startsAt: s.starts_at,
       endsAt: s.ends_at,
       status: s.status,

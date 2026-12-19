@@ -63,7 +63,7 @@ create function pg_temp.login_as(uid uuid) returns void language sql security de
     'request.jwt.claims',
     (public.custom_access_token_hook(jsonb_build_object(
       'user_id', uid,
-      'claims', jsonb_build_object('sub', uid, 'role', 'authenticated')
+      'claims', jsonb_build_object('sub', uid, 'role', 'authenticated', 'aal', 'aal2')
     )) -> 'claims')::text,
     true
   );

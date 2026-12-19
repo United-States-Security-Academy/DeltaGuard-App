@@ -14,7 +14,15 @@ type Settings = {
   integrity_enforcement: string;
 };
 
-type ZoneGroup = { label: string; zones: { value: string; label: string }[] };
+export type CountryOption = {
+  code: string;
+  name: string;
+  zones: { value: string; label: string }[];
+};
+
+function countryOf(countries: CountryOption[], zone: string): string {
+  return countries.find((c) => c.zones.some((z) => z.value === zone))?.code ?? countries[0]!.code;
+}
 
 function formatNow(timeZone: string, now: Date): string {
   try {
@@ -30,9 +38,17 @@ function formatNow(timeZone: string, now: Date): string {
   }
 }
 
-export function SettingsForm({ settings, zones }: { settings: Settings; zones: ZoneGroup[] }) {
+export function SettingsForm({
+  settings,
+  countries,
+}: {
+  settings: Settings;
+  countries: CountryOption[];
+}) {
   const [state, action, pending] = useActionState(updateSettings, null);
   const [zone, setZone] = useState(settings.time_zone);
+  const [country, setCountry] = useState(() => countryOf(countries, settings.time_zone));
+  const countryZones = countries.find((c) => c.code === country)?.zones ?? [];
   // Rendered after mount only, so server and browser HTML match.
   const [now, setNow] = useState<Date | null>(null);
   useEffect(() => {
@@ -56,23 +72,42 @@ export function SettingsForm({ settings, zones }: { settings: Settings; zones: Z
           Used for shift times typed in the console, where each day and week starts, late and missed
           checks, and which day a timesheet entry belongs to.
         </p>
-        <div className="max-w-md">
+        <div className="grid max-w-2xl gap-4 sm:grid-cols-2">
           <Select
-            label="Company time zone"
+            label="Country"
+            value={country}
+            onChange={(e) => {
+              const next = e.target.value;
+              setCountry(next);
+              // Pick the country's first (main) zone; the admin can refine below.
+              const first = countries.find((c) => c.code === next)?.zones[0];
+              if (first) setZone(first.value);
+            }}
+          >
+            {countries.map((c) => (
+              <option key={c.code} value={c.code}>
+                {c.name}
+              </option>
+            ))}
+          </Select>
+          <Select
+            label="City / time zone"
             name="time_zone"
             value={zone}
             onChange={(e) => setZone(e.target.value)}
           >
-            {zones.map((group) => (
-              <optgroup key={group.label} label={group.label}>
-                {group.zones.map((z) => (
-                  <option key={z.value} value={z.value}>
-                    {z.label}
-                  </option>
-                ))}
-              </optgroup>
+            {countryZones.map((z) => (
+              <option key={z.value} value={z.value}>
+                {z.label}
+              </option>
             ))}
           </Select>
+        </div>
+        <div className="max-w-2xl">
+          <p className="text-xs text-muted">
+            {zone}
+            {country === 'US' ? ' · Texas (most of it) is Chicago, Central time.' : ''}
+          </p>
           {errors?.time_zone ? (
             <p className="mt-1 text-sm text-red-600 dark:text-red-400">{errors.time_zone}</p>
           ) : null}

@@ -1,6 +1,11 @@
 'use server';
 
-import { recordIdSchema, siteCreateSchema, siteDetailsSchema } from '@deltaguard/shared';
+import {
+  recordIdSchema,
+  siteCreateSchema,
+  siteDetailsSchema,
+  siteTimeZoneSchema,
+} from '@deltaguard/shared';
 import { refresh } from 'next/cache';
 import { redirect } from 'next/navigation';
 
@@ -42,6 +47,22 @@ function siteFields(fd: FormData) {
   };
 }
 
+/**
+ * The site's time zone (admins only; a guard trigger refuses it from anyone else).
+ * Missing from the form = leave it alone.
+ */
+function timeZoneField(
+  fd: FormData,
+): { ok: true; value?: { time_zone: string | null } } | { ok: false; state: ActionState } {
+  if (!fd.has('time_zone')) return { ok: true };
+  const parsed = siteTimeZoneSchema.safeParse(fd.get('time_zone'));
+  if (!parsed.success) {
+    const message = 'Choose a time zone from the list.';
+    return { ok: false, state: { ok: false, message, fieldErrors: { time_zone: message } } };
+  }
+  return { ok: true, value: { time_zone: parsed.data } };
+}
+
 export async function createSite(_prev: ActionState, fd: FormData): Promise<ActionState> {
   await requireAdmin();
   const parsed = siteCreateSchema.safeParse({
@@ -49,9 +70,15 @@ export async function createSite(_prev: ActionState, fd: FormData): Promise<Acti
     ...siteFields(fd),
   });
   if (!parsed.success) return invalid(parsed.error);
+  const zone = timeZoneField(fd);
+  if (!zone.ok) return zone.state;
 
   const supabase = await createClient();
-  const { data, error } = await supabase.from('sites').insert(parsed.data).select('id').single();
+  const { data, error } = await supabase
+    .from('sites')
+    .insert({ ...parsed.data, ...zone.value })
+    .select('id')
+    .single();
   if (error) return failed(error);
 
   redirect(`/sites/${data.id}`);
@@ -63,6 +90,10 @@ export async function updateSite(_prev: ActionState, fd: FormData): Promise<Acti
   if (!id.success) return invalid(id.error);
   const parsed = siteDetailsSchema.safeParse(siteFields(fd));
   if (!parsed.success) return invalid(parsed.error);
+
+  // Only admins may set the time zone (supervisors' forms don't send it).
+  const zone = staff.role === 'admin' ? timeZoneField(fd) : { ok: true as const };
+  if (!zone.ok) return zone.state;
 
   // Only admins may move a site to another client.
   let clientId: string | undefined;
@@ -81,7 +112,11 @@ export async function updateSite(_prev: ActionState, fd: FormData): Promise<Acti
   const supabase = await createClient();
   const { data, error } = await supabase
     .from('sites')
-    .update({ ...parsed.data, ...(clientId ? { client_id: clientId } : {}) })
+    .update({
+      ...parsed.data,
+      ...(clientId ? { client_id: clientId } : {}),
+      ...('value' in zone ? zone.value : {}),
+    })
     .eq('id', id.data.id)
     .select('id');
   if (error) return failed(error);

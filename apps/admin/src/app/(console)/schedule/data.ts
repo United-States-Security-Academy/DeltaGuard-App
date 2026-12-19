@@ -7,6 +7,7 @@ import {
   isValidTimeZone,
   type ShiftTimes,
   toZoned,
+  zoneAbbreviation,
 } from '@deltaguard/shared';
 
 import type { createClient } from '@/lib/supabase/server';
@@ -14,11 +15,52 @@ import { loadError } from '@/lib/server-errors';
 
 type Supabase = Awaited<ReturnType<typeof createClient>>;
 
-/** The company time zone from settings (falls back to Africa/Lagos). */
+/**
+ * The COMPANY time zone from settings. Use it for company-wide days (pay
+ * periods, "today" on the dashboard, reports). For anything about a shift or
+ * a site, use the site's zone: getSiteZones / getSiteTimeZone (phase 23a).
+ */
 export async function getTimeZone(supabase: Supabase): Promise<string> {
   const { data } = await supabase.from('settings').select('time_zone').maybeSingle();
   const zone = data?.time_zone;
   return zone && isValidTimeZone(zone) ? zone : DEFAULT_TIME_ZONE;
+}
+
+/** A site's own zone if it has a valid one, else the company zone. */
+export function siteZoneOr(siteZone: string | null | undefined, companyZone: string): string {
+  return siteZone && isValidTimeZone(siteZone) ? siteZone : companyZone;
+}
+
+export type SiteZones = {
+  company: string;
+  /** The zone for a site (its own, else the company zone). Unknown/no site: company. */
+  of: (siteId: string | null | undefined) => string;
+  /** True when at least one site the caller can see has a zone of its own. */
+  mixed: boolean;
+};
+
+/** Every visible site's zone, for pages that show shifts at several sites. */
+export async function getSiteZones(supabase: Supabase): Promise<SiteZones> {
+  const [company, sites] = await Promise.all([
+    getTimeZone(supabase),
+    supabase.from('sites').select('id, time_zone'),
+  ]);
+  if (sites.error) throw loadError('site time zones', sites.error);
+  const byId = new Map(sites.data.map((s) => [s.id, siteZoneOr(s.time_zone, company)]));
+  return {
+    company,
+    of: (siteId) => (siteId ? (byId.get(siteId) ?? company) : company),
+    mixed: [...byId.values()].some((z) => z !== company),
+  };
+}
+
+/** The zone for one site: shift times typed for it are in this zone. */
+export async function getSiteTimeZone(supabase: Supabase, siteId: string): Promise<string> {
+  const [company, site] = await Promise.all([
+    getTimeZone(supabase),
+    supabase.from('sites').select('time_zone').eq('id', siteId).maybeSingle(),
+  ]);
+  return siteZoneOr(site.data?.time_zone, company);
 }
 
 export type OverlapWarning = {
@@ -39,6 +81,7 @@ export async function findOverlaps(
   supabase: Supabase,
   officerId: string,
   occurrences: ShiftTimes[],
+  /** Company zone: used for shifts at sites without a zone of their own. */
   timeZone: string,
   excludeShiftId?: string,
 ): Promise<OverlapWarning[]> {
@@ -54,7 +97,7 @@ export async function findOverlaps(
 
   let query = supabase
     .from('shifts')
-    .select('id, starts_at, ends_at, sites(name)')
+    .select('id, starts_at, ends_at, sites(name, time_zone)')
     .eq('officer_id', officerId)
     .neq('status', 'cancelled')
     .lt('starts_at', to)
@@ -69,12 +112,14 @@ export async function findOverlaps(
     const end = Date.parse(o.ends_at);
     for (const s of data) {
       if (Date.parse(s.starts_at) < end && Date.parse(s.ends_at) > start) {
-        const day = toZoned(s.starts_at, timeZone).date;
+        // Each existing shift in its own site's local time.
+        const zone = siteZoneOr(s.sites?.time_zone, timeZone);
+        const day = toZoned(s.starts_at, zone).date;
         warnings.push({
           date: o.date,
           shiftId: s.id,
           siteName: s.sites?.name ?? 'another site',
-          when: `${formatDate(day)}, ${formatTimeRange(s.starts_at, s.ends_at, timeZone)}`,
+          when: `${formatDate(day)}, ${formatTimeRange(s.starts_at, s.ends_at, zone)} ${zoneAbbreviation(zone, s.starts_at)}`,
         });
       }
     }
@@ -171,7 +216,11 @@ export function expiredOn(expiries: LicenceExpiry[] | undefined, date: string): 
 /** Choices for the shift form: active sites and officers, and who is assigned where. */
 export async function loadFormOptions(supabase: Supabase) {
   const [sites, officers, assignments] = await Promise.all([
-    supabase.from('sites').select('id, name, clients(name)').eq('active', true).order('name'),
+    supabase
+      .from('sites')
+      .select('id, name, time_zone, clients(name)')
+      .eq('active', true)
+      .order('name'),
     supabase
       .from('profiles')
       .select('id, full_name')
@@ -180,6 +229,7 @@ export async function loadFormOptions(supabase: Supabase) {
       .order('full_name'),
     supabase.from('site_assignments').select('site_id, officer_id'),
   ]);
+  const companyZone = await getTimeZone(supabase);
   for (const { error } of [sites, officers, assignments]) {
     if (error) throw loadError('sites and officers', error);
   }
@@ -190,7 +240,14 @@ export async function loadFormOptions(supabase: Supabase) {
   for (const a of assignments.data) (bySite[a.site_id] ??= []).push(a.officer_id);
 
   return {
-    sites: sites.data.map((s) => ({ id: s.id, name: s.name, clientName: s.clients?.name ?? null })),
+    sites: sites.data.map((s) => ({
+      id: s.id,
+      name: s.name,
+      clientName: s.clients?.name ?? null,
+      // Shift times for this site are typed and shown in this zone.
+      timeZone: siteZoneOr(s.time_zone, companyZone),
+    })),
+    companyZone,
     officers: officers.data.map((o) => ({ id: o.id, name: o.full_name ?? 'Unnamed officer' })),
     assignments: bySite,
   };

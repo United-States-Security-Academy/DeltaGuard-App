@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 import { ATTENDANCE_TYPES, HANDOVER_NOTE_MAX, SHIFT_STATUSES } from '../constants';
 import { addDaysIso } from '../dates';
-import { fromZoned, isValidTimeZone } from '../time-zone';
+import { fromZoned, isValidTimeZone, toZoned } from '../time-zone';
 import { isoDateSchema, optionalText } from './common';
 
 // Mirrors public.shifts, public.settings and the clock_event() arguments.
@@ -94,6 +94,30 @@ export function shiftOccurrences(input: ScheduleShiftInput, timeZone: string): S
       ends_at: fromZoned(endDate, input.end_time, timeZone).toISOString(),
     };
   });
+}
+
+/**
+ * For an edit: keep the shift's saved start / end instant when its local date and
+ * time in `timeZone` are unchanged, and use the newly computed one only when the
+ * user changed it. The form sends local times without an offset, so a time that
+ * occurs twice (the hour repeated when DST ends) would otherwise resolve to the
+ * first occurrence and move an untouched shift by an hour.
+ */
+export function keepUnchangedInstants(
+  existing: { starts_at: string; ends_at: string },
+  next: ShiftTimes,
+  timeZone: string,
+): ShiftTimes {
+  const same = (saved: string, computed: string) => {
+    const a = toZoned(saved, timeZone);
+    const b = toZoned(computed, timeZone);
+    return a.date === b.date && a.time === b.time;
+  };
+  return {
+    date: next.date,
+    starts_at: same(existing.starts_at, next.starts_at) ? existing.starts_at : next.starts_at,
+    ends_at: same(existing.ends_at, next.ends_at) ? existing.ends_at : next.ends_at,
+  };
 }
 
 /** Admin-only: company-wide settings. */

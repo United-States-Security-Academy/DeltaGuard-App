@@ -7,6 +7,7 @@ import {
   recordIdSchema,
   startOfWeekIso,
   toZoned,
+  zoneAbbreviation,
 } from '@deltaguard/shared';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -20,7 +21,7 @@ import { requireStaff } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 
 import { cancelShift } from '../actions';
-import { getTimeZone, loadFormOptions } from '../data';
+import { getTimeZone, loadFormOptions, siteZoneOr } from '../data';
 import { ShiftWelfare } from '../../welfare/shift-welfare';
 import { ShiftForm } from '../shift-form';
 import { loadFailed } from '@/lib/server-errors';
@@ -46,11 +47,11 @@ async function ShiftContent({ params, searchParams }: Props) {
   const view = viewSchema.parse((await searchParams).view);
 
   const supabase = await createClient();
-  const [shiftResult, events, timeZone] = await Promise.all([
+  const [shiftResult, events, companyZone] = await Promise.all([
     supabase
       .from('shifts')
       .select(
-        '*, sites(id, name), officer:profiles!shifts_officer_id_fkey(id, full_name, phone), creator:profiles!shifts_created_by_fkey(full_name)',
+        '*, sites(id, name, time_zone), officer:profiles!shifts_officer_id_fkey(id, full_name, phone), creator:profiles!shifts_created_by_fkey(full_name)',
       )
       .eq('id', id.data.id)
       .maybeSingle(),
@@ -67,6 +68,8 @@ async function ShiftContent({ params, searchParams }: Props) {
   const shift = shiftResult.data;
   if (!shift) notFound();
 
+  // Everything about this shift is in its site's local time (phase 23a).
+  const timeZone = siteZoneOr(shift.sites?.time_zone, companyZone);
   const start = toZoned(shift.starts_at, timeZone);
   const end = toZoned(shift.ends_at, timeZone);
   const editable = isEditableShiftStatus(shift.status);
@@ -93,7 +96,8 @@ async function ShiftContent({ params, searchParams }: Props) {
             </Link>
             {' · '}
             {formatTimeRange(shift.starts_at, shift.ends_at, timeZone)}
-            {end.date !== start.date ? ' (next day)' : ''}
+            {end.date !== start.date ? ' (next day)' : ''}{' '}
+            {zoneAbbreviation(timeZone, shift.starts_at)}
             {shift.creator?.full_name ? ` · Created by ${shift.creator.full_name}` : ''}
           </p>
         </div>
@@ -135,7 +139,7 @@ async function ShiftContent({ params, searchParams }: Props) {
               options.sites.some((s) => s.id === shift.site_id) || !shift.sites
                 ? options.sites
                 : [
-                    { id: shift.sites.id, name: shift.sites.name, clientName: null },
+                    { id: shift.sites.id, name: shift.sites.name, clientName: null, timeZone },
                     ...options.sites,
                   ]
             }
@@ -146,7 +150,7 @@ async function ShiftContent({ params, searchParams }: Props) {
             }
             assignments={options.assignments}
             view={view}
-            timeZone={timeZone}
+            timeZone={companyZone}
           />
         </Card>
       ) : (

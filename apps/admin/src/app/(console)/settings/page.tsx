@@ -4,7 +4,8 @@ import { Card, ErrorText } from '@/components/ui';
 import { requireAdmin } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 
-import { SettingsForm } from './settings-form';
+import { type CountryOption, SettingsForm } from './settings-form';
+import { ZONES_BY_COUNTRY } from './zones-by-country';
 import { loadFailed } from '@/lib/server-errors';
 
 export default function SettingsPage() {
@@ -18,29 +19,31 @@ export default function SettingsPage() {
   );
 }
 
-/** US zones first (Deltacon is in Texas), then every other zone the runtime knows. */
-const US_ZONES: { value: string; label: string }[] = [
-  { value: 'America/Chicago', label: 'Central (Texas) · America/Chicago' },
-  { value: 'America/New_York', label: 'Eastern · America/New_York' },
-  { value: 'America/Denver', label: 'Mountain · America/Denver' },
-  { value: 'America/Phoenix', label: 'Arizona · America/Phoenix' },
-  { value: 'America/Los_Angeles', label: 'Pacific · America/Los_Angeles' },
-  { value: 'America/Anchorage', label: 'Alaska · America/Anchorage' },
-  { value: 'Pacific/Honolulu', label: 'Hawaii · Pacific/Honolulu' },
-];
+/** "America/Indiana/Indianapolis" + note -> "Indianapolis · Eastern - IN (most areas)". */
+function zoneLabel(zone: string, note?: string): string {
+  const city = zone.split('/').pop()!.replaceAll('_', ' ');
+  return note ? `${city} · ${note}` : city;
+}
 
-function zoneGroups(current: string) {
-  const us = new Set(US_ZONES.map((z) => z.value));
-  const others = Intl.supportedValuesOf('timeZone').filter((z) => !us.has(z));
-  // Keep the saved value selectable even if this runtime doesn't list it.
-  if (!us.has(current) && !others.includes(current)) others.unshift(current);
-  return [
-    { label: 'United States', zones: US_ZONES },
-    {
-      label: 'All time zones',
-      zones: others.sort().map((z) => ({ value: z, label: z.replaceAll('_', ' ') })),
-    },
-  ];
+/**
+ * Countries with their zones for the picker: United States first (Deltacon is
+ * in Texas), then A-Z by English name. A saved zone that isn't any country's
+ * (e.g. UTC) is kept selectable under "Other".
+ */
+function countryOptions(current: string): CountryOption[] {
+  const names = new Intl.DisplayNames(['en'], { type: 'region' });
+  const list: CountryOption[] = Object.entries(ZONES_BY_COUNTRY).map(([code, zones]) => ({
+    code,
+    name: names.of(code) ?? code,
+    zones: zones.map(([zone, note]) => ({ value: zone, label: zoneLabel(zone, note) })),
+  }));
+  list.sort((a, b) =>
+    a.code === 'US' ? -1 : b.code === 'US' ? 1 : a.name.localeCompare(b.name, 'en'),
+  );
+  if (!list.some((c) => c.zones.some((z) => z.value === current))) {
+    list.push({ code: 'OTHER', name: 'Other', zones: [{ value: current, label: current }] });
+  }
+  return list;
 }
 
 async function SettingsContent() {
@@ -58,7 +61,7 @@ async function SettingsContent() {
 
   return (
     <Card>
-      <SettingsForm settings={data} zones={zoneGroups(data.time_zone)} />
+      <SettingsForm settings={data} countries={countryOptions(data.time_zone)} />
     </Card>
   );
 }

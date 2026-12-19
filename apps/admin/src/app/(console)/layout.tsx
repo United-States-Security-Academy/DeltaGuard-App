@@ -22,8 +22,9 @@ export default function ConsoleLayout({ children }: LayoutProps<'/'>) {
     <div className="flex flex-1 flex-col">
       {MFA_REQUIRED ? null : (
         <p className="bg-gold/20 px-4 py-1.5 text-center text-xs text-accent-ink">
-          Two-factor sign-in is switched off (local development only). Remove ADMIN_SKIP_MFA from
-          .env.local to turn it back on.
+          Two-factor sign-in is switched off (local development only). The database still requires
+          it for staff, so pages will be empty or refuse changes: remove ADMIN_SKIP_MFA from
+          .env.local.
         </p>
       )}
       <div className="flex flex-1 gap-5 p-3 sm:p-5">
@@ -152,6 +153,7 @@ const navItems = cache(
     if (staff.role === 'admin') {
       items.push(
         { href: '/users', label: 'Users', icon: 'users' },
+        { href: '/audit', label: 'Audit log', icon: 'audit' },
         { href: '/settings', label: 'Settings', icon: 'settings' },
       );
     }

@@ -96,6 +96,15 @@ function StaffAlert({ alertId }: { alertId: string }) {
     setBusy(true);
     const { data, error } = await supabase.rpc('resolve_sos', parsed.data);
     setBusy(false);
+    // 42501: closing an alert needs MFA (phase 22a), which the phone doesn't do.
+    if (error?.code === '42501') {
+      return setActionError(
+        'Closing an alert needs the web console (it asks for your authenticator code). ' +
+          (alert?.status === 'acknowledged'
+            ? 'You have acknowledged it, so escalation has stopped.'
+            : 'Acknowledge it here first so escalation stops.'),
+      );
+    }
     if (error) return setActionError(friendlyError(error, { action: 'close the alert' }));
     setActionError(null);
     setNotes('');

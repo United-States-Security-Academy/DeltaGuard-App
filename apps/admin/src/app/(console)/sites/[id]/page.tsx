@@ -12,6 +12,7 @@ import { createClient } from '@/lib/supabase/server';
 import { deleteSite } from '../actions';
 import { assignOfficer, unassignOfficer } from '../assignment-actions';
 import { fallbackMapCenter } from '../data';
+import { getTimeZone } from '../../schedule/data';
 import { SiteForm } from '../site-form';
 import { loadFailed } from '@/lib/server-errors';
 
@@ -37,31 +38,33 @@ async function SiteContent({ params }: Pick<Props, 'params'>) {
   const isAdmin = staff.role === 'admin';
 
   const supabase = await createClient();
-  const [siteResult, assignments, officers, clients, center, postOrders] = await Promise.all([
-    supabase.from('sites').select('*, clients(id, name)').eq('id', id.data.id).maybeSingle(),
-    supabase
-      .from('site_assignments')
-      .select('officer_id, created_at, profiles(full_name, phone, employment_status)')
-      .eq('site_id', id.data.id),
-    isAdmin
-      ? supabase
-          .from('profiles')
-          .select('id, full_name')
-          .eq('role', 'officer')
-          .eq('employment_status', 'active')
-          .order('full_name')
-      : Promise.resolve({ data: [] as { id: string; full_name: string | null }[] }),
-    isAdmin
-      ? supabase.from('clients').select('id, name').order('name')
-      : Promise.resolve({ data: null }),
-    fallbackMapCenter(supabase),
-    supabase
-      .from('post_orders')
-      .select('id, title, version, published_at, archived_at')
-      .eq('site_id', id.data.id)
-      .order('archived_at', { ascending: true, nullsFirst: true })
-      .order('title'),
-  ]);
+  const [siteResult, assignments, officers, clients, center, postOrders, companyZone] =
+    await Promise.all([
+      supabase.from('sites').select('*, clients(id, name)').eq('id', id.data.id).maybeSingle(),
+      supabase
+        .from('site_assignments')
+        .select('officer_id, created_at, profiles(full_name, phone, employment_status)')
+        .eq('site_id', id.data.id),
+      isAdmin
+        ? supabase
+            .from('profiles')
+            .select('id, full_name')
+            .eq('role', 'officer')
+            .eq('employment_status', 'active')
+            .order('full_name')
+        : Promise.resolve({ data: [] as { id: string; full_name: string | null }[] }),
+      isAdmin
+        ? supabase.from('clients').select('id, name').order('name')
+        : Promise.resolve({ data: null }),
+      fallbackMapCenter(supabase),
+      supabase
+        .from('post_orders')
+        .select('id, title, version, published_at, archived_at')
+        .eq('site_id', id.data.id)
+        .order('archived_at', { ascending: true, nullsFirst: true })
+        .order('title'),
+      getTimeZone(supabase),
+    ]);
 
   if (siteResult.error) return <ErrorText>{loadFailed('this site', siteResult.error)}</ErrorText>;
   const site = siteResult.data;
@@ -239,9 +242,11 @@ async function SiteContent({ params }: Pick<Props, 'params'>) {
             emergencyInstructions: site.emergency_instructions ?? '',
             contacts: parseSiteContacts(site.site_contacts),
             active: site.active,
+            timeZone: site.time_zone ?? '',
           }}
           clients={clients.data}
           fallbackCenter={center}
+          companyZone={companyZone}
         />
       </Card>
     </>

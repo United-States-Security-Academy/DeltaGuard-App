@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
 import {
+  AuditIcon,
   CalendarIcon,
   ClientsIcon,
   DashboardIcon,
@@ -37,6 +38,7 @@ const ICONS = {
   sos: SosIcon,
   welfare: WelfareIcon,
   settings: SettingsIcon,
+  audit: AuditIcon,
 } as const;
 
 export type NavItem = {

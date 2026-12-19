@@ -15,7 +15,7 @@ import { Card, ErrorText } from '@/components/ui';
 import { requireStaff } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 
-import { getTimeZone } from '../../schedule/data';
+import { getTimeZone, siteZoneOr } from '../../schedule/data';
 import { formatWhen, type LoadedIncident, loadIncident } from '../data';
 import { ReviewForm } from './review-form';
 import { caughtMessage } from '@/lib/server-errors';
@@ -51,7 +51,8 @@ async function IncidentContent({ params }: Pick<Props, 'params'>) {
     return <ErrorText>{caughtMessage(e, 'this report')}</ErrorText>;
   }
   if (!incident) notFound();
-  const timeZone = await getTimeZone(supabase);
+  // In the site's local time (phase 23a), else the company's.
+  const timeZone = siteZoneOr(incident.sites?.time_zone, await getTimeZone(supabase));
   const when = (iso: string) => formatWhen(iso, timeZone);
 
   const paths = incident.incident_photos.map((p) => p.storage_path);
@@ -209,7 +210,9 @@ function PhotoDetails({ details }: { details: PhotoRow }) {
         className="self-start rounded-full border border-slate-300 px-2 py-0.5 text-[11px] font-semibold tracking-wide text-slate-500 uppercase dark:border-slate-700"
         title="The officer checked an AI suggestion before submitting"
       >
-        {details.ai_edited ? 'AI-assisted · edited by officer' : 'AI-assisted · confirmed by officer'}
+        {details.ai_edited
+          ? 'AI-assisted · edited by officer'
+          : 'AI-assisted · confirmed by officer'}
       </span>
       {details.caption ? <p className="leading-5">{details.caption}</p> : null}
       {rows.length ? (
