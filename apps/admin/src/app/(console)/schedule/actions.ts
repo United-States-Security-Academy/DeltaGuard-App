@@ -3,6 +3,7 @@
 import {
   formatDate,
   isEditableShiftStatus,
+  keepUnchangedInstants,
   recordIdSchema,
   type ScheduleShiftInput,
   scheduleShiftSchema,
@@ -269,8 +270,18 @@ export async function updateShift(_prev: ActionState, fd: FormData): Promise<Act
   ]);
   const result = validOccurrences(input, timeZone);
   if (!result.ok) return result.error;
-  const [occurrence] = result.occurrences;
-  if (!occurrence) return { ok: false, message: 'Invalid shift times.' };
+  const [computed] = result.occurrences;
+  if (!computed) return { ok: false, message: 'Invalid shift times.' };
+  // Keep the saved instants whose local date/time the user didn't change: the form
+  // has no offset, so the repeated hour at the end of DST would otherwise resolve to
+  // its first occurrence and a notes-only edit would move the shift (and reset it).
+  const occurrence = keepUnchangedInstants(existing, computed, timeZone);
+  const row = shiftSchema.safeParse({
+    ...input,
+    starts_at: occurrence.starts_at,
+    ends_at: occurrence.ends_at,
+  });
+  if (!row.success) return invalid(row.error);
 
   const problem = await officerProblem(supabase, input);
   if (problem) return { ok: false, message: problem, fieldErrors: { officer_id: problem } };

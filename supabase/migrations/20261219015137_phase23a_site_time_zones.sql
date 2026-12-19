@@ -25,7 +25,9 @@
 --
 -- The one-argument shift_work_date / format_shift_time / welfare_* helpers
 -- stay (company zone) for anything that has no site; callers that have one now
--- pass it. Timesheet entries already recorded keep their work date.
+-- pass it. Timesheet entries already recorded keep their work date, and later
+-- attendance for such an entry (e.g. the clock-out after a zone change) is
+-- locked and lock-checked by that recorded date, not a recomputed one.
 
 -- ---------------------------------------------------------------------------
 -- Column
@@ -195,6 +197,7 @@ AS $function$
 declare
   v_shift public.shifts;
   v_date date;
+  v_recorded date;
   -- When it happened: the phone's time for events sent late from the queue.
   v_at timestamptz := case
     when 'delayed' = any(new.flags) and new.device_time is not null then new.device_time
@@ -205,8 +208,25 @@ begin
     return null;
   end if;
   select * into v_shift from public.shifts where id = new.shift_id;
-  v_date := public.shift_work_date(v_shift.starts_at, v_shift.site_id);
+
+  -- An existing entry keeps the work date it was filed under (its site's zone
+  -- may have changed since, e.g. clock-in under Chicago, clock-out after the
+  -- site was set to Denver): lock and check THAT date, since it is the entry's
+  -- pay period. The site-local date is worked out only for a new entry.
+  -- (work_date is never updated, so a read without the row lock is enough.)
+  select t.work_date into v_recorded from public.timesheet_entries t where t.shift_id = new.shift_id;
+  v_date := coalesce(v_recorded, public.shift_work_date(v_shift.starts_at, v_shift.site_id));
   perform public.lock_timesheet_dates(array[v_date]);
+  if v_recorded is null then
+    -- An entry for this shift may have been filed meanwhile (another event of
+    -- the same shift): follow its date. Rare; Postgres resolves any deadlock
+    -- with a period lock by aborting one side.
+    select t.work_date into v_recorded from public.timesheet_entries t where t.shift_id = new.shift_id;
+    if v_recorded is not null and v_recorded <> v_date then
+      v_date := v_recorded;
+      perform public.lock_timesheet_dates(array[v_date]);
+    end if;
+  end if;
   -- Locked: the attendance is kept, the payroll isn't touched.
   if public.is_locked_date(v_date) then
     return null;

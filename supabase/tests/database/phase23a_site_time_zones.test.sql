@@ -15,7 +15,7 @@ select set_config(
   true
 );
 
-select plan(13);
+select plan(18);
 
 update public.settings set time_zone = 'America/Chicago';
 
@@ -93,6 +93,62 @@ select is(
   (select work_date from public.timesheet_entries where shift_id = '00000000-0000-0000-0000-00000023a5f2'),
   '2025-06-03'::date,
   'a clock-in at a company-zone site lands on the company day'
+);
+
+-- ---------------------------------------------------------------------------
+-- An existing entry keeps its work date when the site's zone changes later
+-- ---------------------------------------------------------------------------
+-- Site Z starts without a zone (company = Chicago). 2025-12-21 06:30Z is
+-- 00:30 on 21 Dec in Chicago (CST) but 23:30 on 20 Dec in Denver (MST).
+
+insert into public.sites (id, client_id, name, time_zone) values
+  ('00000000-0000-0000-0000-00000023a5e1', '00000000-0000-0000-0000-00000023ac01', 'P23a Zone-change site', null);
+insert into public.site_assignments (site_id, officer_id) values
+  ('00000000-0000-0000-0000-00000023a5e1', '00000000-0000-0000-0000-00000023a0a1');
+insert into public.shifts (id, site_id, officer_id, starts_at, ends_at, status) values
+  ('00000000-0000-0000-0000-00000023a5f3', '00000000-0000-0000-0000-00000023a5e1', '00000000-0000-0000-0000-00000023a0a1', '2025-12-21 06:30+00', '2025-12-21 14:30+00', 'in_progress'),
+  ('00000000-0000-0000-0000-00000023a5f4', '00000000-0000-0000-0000-00000023a5e1', '00000000-0000-0000-0000-00000023a0a1', '2025-12-28 06:30+00', '2025-12-28 14:30+00', 'in_progress');
+insert into public.attendance_events (shift_id, officer_id, type, recorded_at, device_time, latitude, longitude, device_id, flags, accepted) values
+  ('00000000-0000-0000-0000-00000023a5f3', '00000000-0000-0000-0000-00000023a0a1', 'clock_in', '2025-12-21 06:30+00', null, 31.8, -106.4, 'p', '{}', true),
+  ('00000000-0000-0000-0000-00000023a5f4', '00000000-0000-0000-0000-00000023a0a1', 'clock_in', '2025-12-28 06:30+00', null, 31.8, -106.4, 'p', '{}', true);
+
+-- After the clock-ins: the site turns out to be on Mountain time, and the days
+-- the recomputed dates would fall on (20 and 27 Dec) are in locked periods, as
+-- is 28 Dec (the second entry's own date). 21 Dec stays open.
+update public.sites set time_zone = 'America/Denver' where id = '00000000-0000-0000-0000-00000023a5e1';
+insert into public.pay_periods (id, starts_on, ends_on, status, locked_at) values
+  ('00000000-0000-0000-0000-00000023ad01', '2025-12-14', '2025-12-20', 'locked', now()),
+  ('00000000-0000-0000-0000-00000023ad02', '2025-12-27', '2025-12-28', 'locked', now());
+
+insert into public.attendance_events (shift_id, officer_id, type, recorded_at, device_time, latitude, longitude, device_id, flags, accepted) values
+  ('00000000-0000-0000-0000-00000023a5f3', '00000000-0000-0000-0000-00000023a0a1', 'clock_out', '2025-12-21 14:30+00', null, 31.8, -106.4, 'p', '{}', true),
+  ('00000000-0000-0000-0000-00000023a5f4', '00000000-0000-0000-0000-00000023a0a1', 'clock_out', '2025-12-28 14:30+00', null, 31.8, -106.4, 'p', '{}', true);
+
+select is(
+  (select work_date from public.timesheet_entries where shift_id = '00000000-0000-0000-0000-00000023a5f3'),
+  '2025-12-21'::date,
+  'an entry keeps the work date it was filed under after its site''s zone changes'
+);
+select is(
+  (select original_clock_out_at from public.timesheet_entries where shift_id = '00000000-0000-0000-0000-00000023a5f3'),
+  '2025-12-21 14:30+00'::timestamptz,
+  'the clock-out is recorded on that entry: its own (open) date is checked, not the recomputed locked one'
+);
+select is(
+  (select work_date from public.timesheet_entries where shift_id = '00000000-0000-0000-0000-00000023a5f4'),
+  '2025-12-28'::date,
+  'the second entry also keeps its filed date'
+);
+select is(
+  (select original_clock_out_at from public.timesheet_entries where shift_id = '00000000-0000-0000-0000-00000023a5f4'),
+  null::timestamptz,
+  'a clock-out for an entry whose own date is locked leaves the payroll untouched (attendance still kept)'
+);
+select is(
+  (select count(*)::int from public.attendance_events
+    where shift_id = '00000000-0000-0000-0000-00000023a5f4' and type = 'clock_out'),
+  1,
+  '...and the clock-out itself is still recorded'
 );
 
 -- ---------------------------------------------------------------------------
