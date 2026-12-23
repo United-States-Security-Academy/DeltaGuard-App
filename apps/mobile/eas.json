@@ -26,6 +26,9 @@
       "distribution": "internal",
       "environment": "preview",
       "channel": "preview",
+      "env": {
+        "SENTRY_ALLOW_FAILURE": "true"
+      },
       "autoIncrement": true,
       "android": {
         "buildType": "apk"
@@ -34,6 +37,9 @@
     "production": {
       "environment": "production",
       "channel": "production",
+      "env": {
+        "SENTRY_ALLOW_FAILURE": "true"
+      },
       "autoIncrement": true,
       "android": {
         "buildType": "app-bundle"

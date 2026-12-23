@@ -15,8 +15,19 @@ const options: SecureStore.SecureStoreOptions = {
   keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
 };
 
+/** Read once per app run: the id never changes, and Keystore reads are slow. */
+let deviceId: Promise<string> | null = null;
+
 /** This phone's device id, created on first use. Kept across sign-outs. */
-export async function getOrCreateDeviceId(): Promise<string> {
+export function getOrCreateDeviceId(): Promise<string> {
+  deviceId ??= loadDeviceId().catch((error: unknown) => {
+    deviceId = null; // try the store again next time
+    throw error;
+  });
+  return deviceId;
+}
+
+async function loadDeviceId(): Promise<string> {
   const existing = await SecureStore.getItemAsync(DEVICE_ID_KEY, options);
   if (existing) return existing;
 

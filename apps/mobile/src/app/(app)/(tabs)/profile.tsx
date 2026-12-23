@@ -1,7 +1,15 @@
 import { describeExpiry, expiryStatus, formatDate, todayIso } from '@deltaguard/shared';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, View, Alert } from 'react-native';
+import {
+  ActivityIndicator,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  Text,
+  View,
+  Alert,
+} from 'react-native';
 
 import { usePreventScreenCapture } from 'expo-screen-capture';
 
@@ -17,6 +25,7 @@ import {
 } from '@/components/ui';
 import { getOrCreateDeviceId } from '@/lib/device';
 import { openLicenceScan, useMyDetails, useMyQualifications } from '@/lib/queries';
+import { sendSentryTestError } from '@/lib/sentry';
 import { useSession } from '@/lib/session';
 import { countUnsent } from '@/lib/wipe';
 import { brand, fx } from '@/lib/theme';
@@ -25,6 +34,19 @@ import { brand, fx } from '@/lib/theme';
  * Signing out deletes everything kept on the phone, including anything not
  * yet sent: say so first when there is something.
  */
+function confirmTestError() {
+  Alert.alert('Send a test error report?', 'Used to check that crash reports arrive.', [
+    { text: 'Cancel', style: 'cancel' },
+    {
+      text: 'Send',
+      onPress: () =>
+        Alert.alert(
+          sendSentryTestError() ? 'Test report sent' : 'Crash reports are off in this build',
+        ),
+    },
+  ]);
+}
+
 async function confirmSignOut(userId: string, signOut: () => void) {
   const unsent = await countUnsent(userId).catch(() => 0);
   Alert.alert(
@@ -34,7 +56,11 @@ async function confirmSignOut(userId: string, signOut: () => void) {
       : 'Your drafts and downloaded files are removed from this phone.',
     [
       { text: 'Cancel', style: 'cancel' },
-      { text: unsent > 0 ? 'Delete and sign out' : 'Sign out', style: 'destructive', onPress: signOut },
+      {
+        text: unsent > 0 ? 'Delete and sign out' : 'Sign out',
+        style: 'destructive',
+        onPress: signOut,
+      },
     ],
   );
 }
@@ -150,10 +176,13 @@ function Profile({
       )}
 
       <SectionTitle>This phone</SectionTitle>
-      <Card>
-        {/* Shown so an admin can confirm which phone is registered. */}
-        <InfoRow label="Device ID" value={deviceId ? `${deviceId.slice(0, 8)}…` : '…'} />
-      </Card>
+      {/* Holding it for 3 s sends a test crash report (to check Sentry works). */}
+      <Pressable delayLongPress={3000} onLongPress={confirmTestError}>
+        <Card>
+          {/* Shown so an admin can confirm which phone is registered. */}
+          <InfoRow label="Device ID" value={deviceId ? `${deviceId.slice(0, 8)}…` : '…'} />
+        </Card>
+      </Pressable>
 
       <Button title="Sign out" variant="secondary" onPress={onSignOut} />
     </ScrollView>

@@ -117,30 +117,30 @@ export const FormPages = forwardRef<FormPageHandle, Props>(function FormPages(
   const start = useSharedValue({ s: 1, x: 0, y: 0 });
   const bounds = useSharedValue({ vw: 0, vh: 0, cw: 0, ch: 0 });
   useEffect(() => {
-    bounds.value = { vw: viewport.w, vh: viewport.h, cw: viewport.w, ch: layout.height };
+    bounds.set({ vw: viewport.w, vh: viewport.h, cw: viewport.w, ch: layout.height });
   }, [bounds, viewport, layout.height]);
 
   const clampX = (x: number, s: number) => {
     'worklet';
-    return clampAxis(x, s, bounds.value.vw, bounds.value.cw);
+    return clampAxis(x, s, bounds.get().vw, bounds.get().cw);
   };
   const clampY = (y: number, s: number) => {
     'worklet';
-    return clampAxis(y, s, bounds.value.vh, bounds.value.ch);
+    return clampAxis(y, s, bounds.get().vh, bounds.get().ch);
   };
 
   const pinch = usePinchGesture({
     onActivate: () => {
       'worklet';
-      start.value = { s: scale.value, x: tx.value, y: ty.value };
+      start.set({ s: scale.get(), x: tx.get(), y: ty.get() });
     },
     onUpdate: (e) => {
       'worklet';
-      const s = Math.min(MAX_SCALE, Math.max(1, start.value.s * e.scale));
-      const k = s / start.value.s;
-      scale.value = s;
-      tx.value = clampX(e.focalX - (e.focalX - start.value.x) * k, s);
-      ty.value = clampY(e.focalY - (e.focalY - start.value.y) * k, s);
+      const s = Math.min(MAX_SCALE, Math.max(1, start.get().s * e.scale));
+      const k = s / start.get().s;
+      scale.set(s);
+      tx.set(clampX(e.focalX - (e.focalX - start.get().x) * k, s));
+      ty.set(clampY(e.focalY - (e.focalY - start.get().y) * k, s));
     },
   });
 
@@ -148,24 +148,28 @@ export const FormPages = forwardRef<FormPageHandle, Props>(function FormPages(
     maxPointers: 1,
     onActivate: () => {
       'worklet';
-      start.value = { s: scale.value, x: tx.value, y: ty.value };
+      start.set({ s: scale.get(), x: tx.get(), y: ty.get() });
     },
     onUpdate: (e) => {
       'worklet';
-      tx.value = clampX(start.value.x + e.translationX, scale.value);
-      ty.value = clampY(start.value.y + e.translationY, scale.value);
+      tx.set(clampX(start.get().x + e.translationX, scale.get()));
+      ty.set(clampY(start.get().y + e.translationY, scale.get()));
     },
     onDeactivate: (e) => {
       'worklet';
-      const s = scale.value;
-      tx.value = withDecay({
-        velocity: e.velocityX,
-        clamp: [Math.min(0, bounds.value.vw - bounds.value.cw * s), 0],
-      });
-      ty.value = withDecay({
-        velocity: e.velocityY,
-        clamp: [Math.min(0, bounds.value.vh - bounds.value.ch * s), 0],
-      });
+      const s = scale.get();
+      tx.set(
+        withDecay({
+          velocity: e.velocityX,
+          clamp: [Math.min(0, bounds.get().vw - bounds.get().cw * s), 0],
+        }),
+      );
+      ty.set(
+        withDecay({
+          velocity: e.velocityY,
+          clamp: [Math.min(0, bounds.get().vh - bounds.get().ch * s), 0],
+        }),
+      );
     },
   });
 
@@ -174,19 +178,19 @@ export const FormPages = forwardRef<FormPageHandle, Props>(function FormPages(
     numberOfTaps: 2,
     onActivate: (e) => {
       'worklet';
-      const from = scale.value;
+      const from = scale.get();
       const to = from > 1.2 ? 1 : 2.5;
       const k = to / from;
-      scale.value = withTiming(to);
-      tx.value = withTiming(clampX(e.x - (e.x - tx.value) * k, to));
-      ty.value = withTiming(clampY(e.y - (e.y - ty.value) * k, to));
+      scale.set(withTiming(to));
+      tx.set(withTiming(clampX(e.x - (e.x - tx.get()) * k, to)));
+      ty.set(withTiming(clampY(e.y - (e.y - ty.get()) * k, to)));
     },
   });
 
   const gesture = useSimultaneousGestures(pinch, pan, doubleTap);
 
   const canvasStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: tx.value }, { translateY: ty.value }, { scale: scale.value }],
+    transform: [{ translateX: tx.get() }, { translateY: ty.get() }, { scale: scale.get() }],
   }));
 
   useImperativeHandle(
@@ -199,9 +203,9 @@ export const FormPages = forwardRef<FormPageHandle, Props>(function FormPages(
         const s = 2;
         const cx = MARGIN + (field.x + field.width / 2) * pageW;
         const cy = page.top + (field.y + field.height / 2) * page.height;
-        scale.value = withTiming(s);
-        tx.value = withTiming(clampAxis(viewport.w / 2 - cx * s, s, viewport.w, viewport.w));
-        ty.value = withTiming(clampAxis(viewport.h / 3 - cy * s, s, viewport.h, layout.height));
+        scale.set(withTiming(s));
+        tx.set(withTiming(clampAxis(viewport.w / 2 - cx * s, s, viewport.w, viewport.w)));
+        ty.set(withTiming(clampAxis(viewport.h / 3 - cy * s, s, viewport.h, layout.height)));
       },
     }),
     [version.fields, layout, pageW, viewport, scale, tx, ty],

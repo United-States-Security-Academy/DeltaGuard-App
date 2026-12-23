@@ -11,27 +11,57 @@ import {
   Pressable,
   ScrollView,
   Text,
+  useWindowDimensions,
   Vibration,
   View,
 } from 'react-native';
+import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
+import Reanimated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { scheduleOnRN } from 'react-native-worklets';
 
 import { useSos } from '@/lib/sos';
 import { isChatThread } from '@/lib/tabs';
 import { brand, TAB_BAR_HEIGHT } from '@/lib/theme';
 
 const RED = '#DC2626';
+const BUTTON_SIZE = 64;
+/** Gap between the button and the screen edges. */
+const EDGE = 16;
+/** Finger travel before a press becomes a drag (and the hold is cancelled). */
+const DRAG_START_DISTANCE = 12;
+
+/**
+ * Where the officer dragged the button, as an offset from its default spot
+ * (bottom right, above the tab bar). Kept for as long as the app runs.
+ */
+let savedOffset = { x: 0, y: 0 };
+function saveOffset(x: number, y: number) {
+  savedOffset = { x, y };
+}
 
 /**
  * Floating SOS button on every signed-in screen. Press and hold for 2 seconds
  * (the fill shows progress; letting go early cancels), then a 5 second
  * countdown can still be cancelled. While an alert is open, one tap shows it.
- * Hidden in an open chat, where it would sit on top of the send button (the
- * Home tab is one tap away); shown again there while an alert is open.
+ * It can be dragged out of the way of what it covers: moving the finger more
+ * than a few points turns the press into a drag (which never sends an alert);
+ * on release it settles against the nearer side. Hidden in an open chat, where
+ * it would sit on top of the send button (the Home tab is one tap away); shown
+ * again there while an alert is open.
  */
 export function SosButton() {
   const { startCountdown, alert, sending, openScreen, countdown } = useSos();
   const insets = useSafeAreaInsets();
+  const screen = useWindowDimensions();
+  const bottom = insets.bottom + TAB_BAR_HEIGHT + 12;
+  // Drag limits, as offsets from the default spot (both ≤ 0): the left edge,
+  // and just under the status bar.
+  const minX = Math.min(0, -(screen.width - BUTTON_SIZE - EDGE * 2));
+  const minY = Math.min(0, -(screen.height - bottom - BUTTON_SIZE - insets.top - EDGE));
+  const offsetX = useSharedValue(savedOffset.x);
+  const offsetY = useSharedValue(savedOffset.y);
+  const dragStart = useSharedValue({ x: 0, y: 0 });
   const [progress] = useState(() => new Animated.Value(0));
   const [pulse] = useState(() => new Animated.Value(1));
   const [holding, setHolding] = useState(false);
@@ -73,59 +103,94 @@ export function SosButton() {
     setHolding(false);
   }
 
+  // Shared values use get()/set(), not `.value`: React Compiler turns a `.value`
+  // read inside these callbacks into a memo dependency, read during render
+  // (Reanimated warns on every render).
+  const drag = usePanGesture({
+    maxPointers: 1,
+    minDistance: DRAG_START_DISTANCE,
+    onActivate: () => {
+      'worklet';
+      dragStart.set({ x: offsetX.get(), y: offsetY.get() });
+      // A drag is never an SOS: stop the hold that the press started.
+      scheduleOnRN(pressOut);
+    },
+    onUpdate: (e) => {
+      'worklet';
+      offsetX.set(Math.min(0, Math.max(minX, dragStart.get().x + e.translationX)));
+      offsetY.set(Math.min(0, Math.max(minY, dragStart.get().y + e.translationY)));
+    },
+    onDeactivate: () => {
+      'worklet';
+      // Settle against the nearer side so it never rests over the middle of a screen.
+      const x = offsetX.get() < minX / 2 ? minX : 0;
+      offsetX.set(withSpring(x, { damping: 18, stiffness: 180 }));
+      scheduleOnRN(saveOffset, x, offsetY.get());
+    },
+  });
+
+  const dragStyle = useAnimatedStyle(() => ({
+    // Clamped again here in case the limits changed (e.g. the keyboard or insets).
+    transform: [
+      { translateX: Math.min(0, Math.max(minX, offsetX.get())) },
+      { translateY: Math.min(0, Math.max(minY, offsetY.get())) },
+    ],
+  }));
+
   if (countdown !== null) return null;
   if (!active && isChatThread(pathname)) return null;
 
   return (
-    <View
+    <Reanimated.View
       pointerEvents="box-none"
-      style={{ position: 'absolute', right: 16, bottom: insets.bottom + TAB_BAR_HEIGHT + 12 }}
-      className="items-center"
+      style={[{ position: 'absolute', right: EDGE, bottom, alignItems: 'center' }, dragStyle]}
     >
       {holding ? (
         <View className="mb-2 rounded-full bg-black/80 px-3 py-1">
           <Text className="text-xs font-semibold text-white">Keep holding…</Text>
         </View>
       ) : null}
-      <Animated.View style={{ transform: [{ scale: pulse }] }}>
-        <Pressable
-          onPressIn={pressIn}
-          onPressOut={pressOut}
-          onPress={active ? openScreen : undefined}
-          accessibilityRole="button"
-          accessibilityLabel={active ? 'SOS active, open the alert' : 'SOS emergency alert'}
-          accessibilityHint={
-            active ? undefined : 'Press and hold for 2 seconds to send an emergency alert'
-          }
-          style={{
-            width: 64,
-            height: 64,
-            borderRadius: 32,
-            backgroundColor: RED,
-            borderWidth: 3,
-            borderColor: active ? '#FFFFFF' : brand.gold,
-            overflow: 'hidden',
-            // Red glow so it reads as the emergency control on the dark UI.
-            boxShadow: '0px 0px 22px rgba(220,38,38,0.55), 0px 6px 14px rgba(0,0,0,0.45)',
-          }}
-          className="items-center justify-center"
-        >
-          {/* Fills up while holding. */}
-          <Animated.View
-            pointerEvents="none"
+      <GestureDetector gesture={drag}>
+        <Animated.View style={{ transform: [{ scale: pulse }] }}>
+          <Pressable
+            onPressIn={pressIn}
+            onPressOut={pressOut}
+            onPress={active ? openScreen : undefined}
+            accessibilityRole="button"
+            accessibilityLabel={active ? 'SOS active, open the alert' : 'SOS emergency alert'}
+            accessibilityHint={
+              active ? undefined : 'Press and hold for 2 seconds to send an emergency alert'
+            }
             style={{
-              position: 'absolute',
-              width: 64,
-              height: 64,
-              borderRadius: 32,
-              backgroundColor: 'rgba(255,255,255,0.45)',
-              transform: [{ scale: progress }],
+              width: BUTTON_SIZE,
+              height: BUTTON_SIZE,
+              borderRadius: BUTTON_SIZE / 2,
+              backgroundColor: RED,
+              borderWidth: 3,
+              borderColor: active ? '#FFFFFF' : brand.gold,
+              overflow: 'hidden',
+              // Red glow so it reads as the emergency control on the dark UI.
+              boxShadow: '0px 0px 22px rgba(220,38,38,0.55), 0px 6px 14px rgba(0,0,0,0.45)',
             }}
-          />
-          <Text className="text-lg font-black tracking-wider text-white">SOS</Text>
-        </Pressable>
-      </Animated.View>
-    </View>
+            className="items-center justify-center"
+          >
+            {/* Fills up while holding. */}
+            <Animated.View
+              pointerEvents="none"
+              style={{
+                position: 'absolute',
+                width: 64,
+                height: 64,
+                borderRadius: 32,
+                backgroundColor: 'rgba(255,255,255,0.45)',
+                transform: [{ scale: progress }],
+              }}
+            />
+            <Text className="text-lg font-black tracking-wider text-white">SOS</Text>
+          </Pressable>
+        </Animated.View>
+      </GestureDetector>
+    </Reanimated.View>
   );
 }
 

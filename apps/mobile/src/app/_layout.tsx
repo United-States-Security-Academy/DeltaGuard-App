@@ -15,8 +15,12 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { LockScreen } from '@/components/lock-screen';
 import { Button, Loading, Notice, Title } from '@/components/ui';
 import { queryClient } from '@/lib/query-client';
+import { initSentry, setSentryUser, wrapWithSentry } from '@/lib/sentry';
 import { SessionProvider, useSession } from '@/lib/session';
 import { brand, fx } from '@/lib/theme';
+
+// Crash and error reports (privacy settings in lib/sentry.ts).
+initSentry();
 
 // Keep the splash screen up until we know whether someone is signed in.
 void SplashScreen.preventAutoHideAsync();
@@ -46,7 +50,9 @@ const BrandNavTheme = {
   },
 };
 
-export default function RootLayout() {
+export default wrapWithSentry(RootLayout);
+
+function RootLayout() {
   return (
     // KeyboardProvider: keyboard tracking for components/keyboard.tsx (Android
     // is edge-to-edge, so the window doesn't resize for the keyboard).
@@ -72,6 +78,13 @@ function RootNavigator() {
   useEffect(() => {
     if (state.status !== 'loading') SplashScreen.hide();
   }, [state.status]);
+
+  // Crash reports say whose phone (id + role only); cleared on sign-out.
+  const reportId = state.status === 'ready' ? state.profile.id : null;
+  const reportRole = state.status === 'ready' ? state.profile.role : null;
+  useEffect(() => {
+    setSentryUser(reportId && reportRole ? { id: reportId, role: reportRole } : null);
+  }, [reportId, reportRole]);
 
   if (state.status === 'loading') return <Loading />;
 

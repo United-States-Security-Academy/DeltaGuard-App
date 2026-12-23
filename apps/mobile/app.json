@@ -47,6 +47,14 @@
     "plugins": [
       "expo-router",
       [
+        "@sentry/react-native/expo",
+        {
+          "url": "https://sentry.io/",
+          "organization": "deltacon-l4",
+          "project": "react-native"
+        }
+      ],
+      [
         "expo-splash-screen",
         {
           "backgroundColor": "#050E1D",
@@ -89,9 +97,7 @@
           "icon": "./assets/images/android-icon-monochrome.png",
           "color": "#D6B562",
           "defaultChannel": "default",
-          "sounds": [
-            "./assets/sounds/welfare_alarm.wav"
-          ]
+          "sounds": ["./assets/sounds/welfare_alarm.wav"]
         }
       ],
       "expo-font",

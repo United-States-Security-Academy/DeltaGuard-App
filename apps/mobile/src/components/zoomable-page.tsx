@@ -55,26 +55,26 @@ export function ZoomablePage({
   function layout(w: number, h: number) {
     const cw = w && h ? Math.min(w, h * aspect) : 0;
     const ch = cw / (aspect || 1);
-    dims.value = { vw: w, vh: h, cw, ch };
-    scale.value = 1;
-    tx.value = (w - cw) / 2;
-    ty.value = (h - ch) / 2;
+    dims.set({ vw: w, vh: h, cw, ch });
+    scale.set(1);
+    tx.set((w - cw) / 2);
+    ty.set((h - ch) / 2);
     setBox({ w, h });
   }
 
   const pinch = usePinchGesture({
     onActivate: () => {
       'worklet';
-      start.value = { s: scale.value, x: tx.value, y: ty.value };
+      start.set({ s: scale.get(), x: tx.get(), y: ty.get() });
     },
     onUpdate: (e) => {
       'worklet';
-      const s = Math.min(MAX_SCALE, Math.max(1, start.value.s * e.scale));
-      const k = s / start.value.s;
-      const d = dims.value;
-      scale.value = s;
-      tx.value = clampAxis(e.focalX - (e.focalX - start.value.x) * k, s, d.vw, d.cw);
-      ty.value = clampAxis(e.focalY - (e.focalY - start.value.y) * k, s, d.vh, d.ch);
+      const s = Math.min(MAX_SCALE, Math.max(1, start.get().s * e.scale));
+      const k = s / start.get().s;
+      const d = dims.get();
+      scale.set(s);
+      tx.set(clampAxis(e.focalX - (e.focalX - start.get().x) * k, s, d.vw, d.cw));
+      ty.set(clampAxis(e.focalY - (e.focalY - start.get().y) * k, s, d.vh, d.ch));
     },
   });
 
@@ -82,18 +82,18 @@ export function ZoomablePage({
     maxPointers: 1,
     onActivate: () => {
       'worklet';
-      start.value = { s: scale.value, x: tx.value, y: ty.value };
+      start.set({ s: scale.get(), x: tx.get(), y: ty.get() });
     },
     onUpdate: (e) => {
       'worklet';
-      if (scale.value <= 1.01) return; // not zoomed: this is a swipe
-      const d = dims.value;
-      tx.value = clampAxis(start.value.x + e.translationX, scale.value, d.vw, d.cw);
-      ty.value = clampAxis(start.value.y + e.translationY, scale.value, d.vh, d.ch);
+      if (scale.get() <= 1.01) return; // not zoomed: this is a swipe
+      const d = dims.get();
+      tx.set(clampAxis(start.get().x + e.translationX, scale.get(), d.vw, d.cw));
+      ty.set(clampAxis(start.get().y + e.translationY, scale.get(), d.vh, d.ch));
     },
     onDeactivate: (e) => {
       'worklet';
-      if (scale.value > 1.01) return;
+      if (scale.get() > 1.01) return;
       if (
         Math.abs(e.translationX) > SWIPE_DISTANCE &&
         Math.abs(e.translationX) > Math.abs(e.translationY)
@@ -107,18 +107,18 @@ export function ZoomablePage({
     numberOfTaps: 2,
     onActivate: (e) => {
       'worklet';
-      const d = dims.value;
-      const to = scale.value > 1.2 ? 1 : 2.5;
-      const k = to / scale.value;
-      scale.value = withTiming(to);
-      tx.value = withTiming(clampAxis(e.x - (e.x - tx.value) * k, to, d.vw, d.cw));
-      ty.value = withTiming(clampAxis(e.y - (e.y - ty.value) * k, to, d.vh, d.ch));
+      const d = dims.get();
+      const to = scale.get() > 1.2 ? 1 : 2.5;
+      const k = to / scale.get();
+      scale.set(withTiming(to));
+      tx.set(withTiming(clampAxis(e.x - (e.x - tx.get()) * k, to, d.vw, d.cw)));
+      ty.set(withTiming(clampAxis(e.y - (e.y - ty.get()) * k, to, d.vh, d.ch)));
     },
   });
 
   const gesture = useSimultaneousGestures(pinch, pan, doubleTap);
   const style = useAnimatedStyle(() => ({
-    transform: [{ translateX: tx.value }, { translateY: ty.value }, { scale: scale.value }],
+    transform: [{ translateX: tx.get() }, { translateY: ty.get() }, { scale: scale.get() }],
   }));
 
   return (
