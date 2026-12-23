@@ -79,12 +79,26 @@ export type PushRegistration =
   | { ok: true; token: string }
   | { ok: false; reason: 'not_device' | 'denied' | 'no_project' | 'error'; message?: string };
 
-/** What was last saved, so the same token isn't written again: "<user>:<token>". */
+/**
+ * What was last saved, so the same token isn't written again: "<user>:<token>".
+ * Only valid for the device row it was written to: a revoked row and the new
+ * one this phone registers later start with no token, so forgetSavedPushToken()
+ * runs on every sign-out (forced ones too) and when a new row is registered.
+ */
 let savedToken: string | null = null;
+/** Bumped by forgetSavedPushToken(), so a save already in flight can't refill the cache. */
+let savedTokenGeneration = 0;
+
+/** The device row may have changed: the next registration writes the token again. */
+export function forgetSavedPushToken(): void {
+  savedToken = null;
+  savedTokenGeneration += 1;
+}
 
 async function saveToken(userId: string, token: string | null): Promise<void> {
   const key = `${userId}:${token ?? ''}`;
   if (key === savedToken) return;
+  const generation = savedTokenGeneration;
   const deviceId = await getOrCreateDeviceId();
   // RLS: only the user's own, non-revoked device row.
   const { error } = await supabase
@@ -97,7 +111,7 @@ async function saveToken(userId: string, token: string | null): Promise<void> {
     savedToken = null;
     throw new Error(error.message);
   }
-  savedToken = key;
+  if (generation === savedTokenGeneration) savedToken = key;
 }
 
 /**
@@ -109,19 +123,59 @@ export function registerForPush(
   userId: string,
   { ask }: { ask: boolean },
 ): Promise<PushRegistration> {
-  // One registration at a time: a second caller shares the running one.
-  if (!registering) {
-    registering = register(userId, ask).finally(() => {
-      registering = null;
-    });
-  }
-  return registering;
+  const running = registering;
+  // Same user, and the running one does at least as much (asks if this call
+  // asks): share it.
+  if (running && running.userId === userId && (running.ask || !ask)) return running.promise;
+
+  // Same user but this call must show the permission prompt: run it after the
+  // current one. A different user (the previous one signed out while their
+  // registration was still pending) never inherits it: start theirs now.
+  const after =
+    running && running.userId === userId
+      ? running.promise.then(() => undefined)
+      : Promise.resolve();
+  const entry: Registration = {
+    userId,
+    ask,
+    promise: after
+      .then(() => register(userId, ask))
+      .finally(() => {
+        if (registering !== entry) return;
+        registering = null;
+        registerPendingToken();
+      }),
+  };
+  registering = entry;
+  return entry.promise;
 }
 
-/** The registration in progress, if any. */
-let registering: Promise<PushRegistration> | null = null;
-/** The last native (FCM / APNs) token this phone reported. */
+type Registration = { userId: string; ask: boolean; promise: Promise<PushRegistration> };
+
+/** The newest registration in progress, if any. */
+let registering: Registration | null = null;
+/** The last native (FCM / APNs) token a registration used. */
 let knownDeviceToken: string | null = null;
+/** Every distinct token event that arrived during a registration (see watchPushToken). */
+let pendingDeviceTokens: { userId: string; tokens: Set<string> } | null = null;
+/** The user whose token events are being watched, if any. */
+let watchedUserId: string | null = null;
+
+/**
+ * Runs when the last registration settles. Events carrying the token that
+ * registration used were its own echo: dropped. Any other token means the push
+ * service rotated it meanwhile: register again, which fetches the current
+ * native token, so the stored one moves to it. All tokens are kept, not just
+ * the latest: a late echo of the old token must not hide a rotation. (The new
+ * registration's own echo then matches and it ends there.)
+ */
+function registerPendingToken() {
+  const pending = pendingDeviceTokens;
+  pendingDeviceTokens = null;
+  if (!pending || pending.userId !== watchedUserId) return;
+  if ([...pending.tokens].every((token) => token === knownDeviceToken)) return;
+  void registerForPush(pending.userId, { ask: false });
+}
 
 async function register(userId: string, ask: boolean): Promise<PushRegistration> {
   if (!Device.isDevice) return { ok: false, reason: 'not_device' };
@@ -157,10 +211,12 @@ async function register(userId: string, ask: boolean): Promise<PushRegistration>
 /** Before signing out: stop pushes to this phone. Best effort, never blocks for long. */
 export async function unregisterPush(userId: string): Promise<void> {
   knownDeviceToken = null;
+  pendingDeviceTokens = null;
   await Promise.race([
     saveToken(userId, null).catch(() => undefined),
     new Promise((resolve) => setTimeout(resolve, 3000)),
   ]);
+  forgetSavedPushToken();
   await Notifications.setBadgeCountAsync(0).catch(() => undefined);
 }
 
@@ -171,13 +227,29 @@ export async function unregisterPush(userId: string): Promise<void> {
  * for the token (getDevicePushTokenAsync emits the token it fetched). Reacting
  * to those by registering again asked for the token again, an endless loop:
  * hundreds of user_devices updates in flight, and every other request queued
- * behind them (pages and messages took 20 s+, 2026-12-22). So only a token
- * that differs from the one already known, outside a registration, counts.
+ * behind them (pages and messages took 20 s+, 2026-12-22). So:
+ *   - outside a registration, only a token that differs from the known one
+ *     registers again;
+ *   - during one, the events are kept and judged when it settles
+ *     (registerPendingToken): a real rotation that raced the registration
+ *     isn't lost, and the registration's own echo is still dropped.
  */
 export function watchPushToken(userId: string): () => void {
+  watchedUserId = userId;
   const sub = Notifications.addPushTokenListener(({ data }) => {
-    if (registering || String(data) === knownDeviceToken) return;
+    const token = String(data);
+    if (registering) {
+      if (pendingDeviceTokens?.userId !== userId)
+        pendingDeviceTokens = { userId, tokens: new Set() };
+      pendingDeviceTokens.tokens.add(token);
+      return;
+    }
+    if (token === knownDeviceToken) return;
     void registerForPush(userId, { ask: false });
   });
-  return () => sub.remove();
+  return () => {
+    sub.remove();
+    if (watchedUserId === userId) watchedUserId = null;
+    if (pendingDeviceTokens?.userId === userId) pendingDeviceTokens = null;
+  };
 }

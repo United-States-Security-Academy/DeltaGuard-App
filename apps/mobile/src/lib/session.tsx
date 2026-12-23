@@ -14,7 +14,7 @@ import { AppState } from 'react-native';
 import { type AccessResult, type Profile, verifyAccess } from './access';
 import { queryClient } from './query-client';
 import { authenticateOwner, type UnlockResult } from './biometric';
-import { registerForPush, unregisterPush, watchPushToken } from './push';
+import { forgetSavedPushToken, registerForPush, unregisterPush, watchPushToken } from './push';
 import { supabase } from './supabase';
 import { wipeLocalData } from './wipe';
 
@@ -78,6 +78,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     if (userId) await wipeLocalData(userId);
     // 'local' ends this phone's session only (not the officer's other sessions).
     await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
+    forgetSavedPushToken();
     // Forget everything fetched for this user (details, licences, sites).
     queryClient.clear();
     setLocked(false);
@@ -131,6 +132,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         // which mustn't wait on other work.
         const userId = stateRef.current.profile.id;
         setTimeout(() => void wipeLocalData(userId), 0);
+        // The device row may be revoked (and a new one registered at the next
+        // sign-in): don't skip saving the token to it.
+        forgetSavedPushToken();
         setLocked(false);
         setState({ status: 'signedOut', notice: 'You have been signed out. Sign in again.' });
       }

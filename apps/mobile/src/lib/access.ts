@@ -1,6 +1,7 @@
 import { deviceRegistrationSchema, type UserRole } from '@deltaguard/shared';
 
 import { currentPlatform, getOrCreateDeviceId } from './device';
+import { forgetSavedPushToken } from './push';
 import { supabase } from './supabase';
 
 export type Profile = { id: string; fullName: string | null; role: UserRole };
@@ -84,5 +85,7 @@ export async function verifyAccess(userId: string, allowRegister: boolean): Prom
     // 23505 = another phone registered first (one active device per user).
     return insertError.code === '23505' ? denied(ACCESS_MESSAGES.otherPhone) : unreachable();
   }
+  // A new row has no push token: save it even if it's the token saved before.
+  forgetSavedPushToken();
   return result;
 }
