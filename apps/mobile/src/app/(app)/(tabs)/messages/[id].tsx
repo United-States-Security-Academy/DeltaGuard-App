@@ -16,7 +16,7 @@ import {
 import { useKeyboardState } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { KeyboardAvoidingView } from '@/components/keyboard';
+import { KeyboardSpacer } from '@/components/keyboard';
 import { chatTime } from '@/components/chat';
 import { ErrorState, Loading, Notice } from '@/components/ui';
 import { choosePhotos, takePhoto } from '@/lib/incident-photos';
@@ -100,8 +100,9 @@ function Chat({ conversationId, userId }: { conversationId: string; userId: stri
   }
 
   return (
-    // Keeps the composer above the keyboard; the offset for the header is automatic.
-    <KeyboardAvoidingView className="flex-1 bg-ink">
+    // The tab bar is hidden in a chat, so this screen reaches the bottom of the
+    // window and the spacer under the composer lifts it by the keyboard's height.
+    <View className="flex-1 bg-ink">
       {title}
       <FlatList
         inverted
@@ -155,8 +156,9 @@ function Chat({ conversationId, userId }: { conversationId: string; userId: stri
         }}
       />
       <Composer onSend={(body, photoUri) => send.mutate({ id: newMessageId(), body, photoUri })} />
+      <KeyboardSpacer />
       <PhotoViewer uri={viewing} onClose={() => setViewing(null)} />
-    </KeyboardAvoidingView>
+    </View>
   );
 }
 

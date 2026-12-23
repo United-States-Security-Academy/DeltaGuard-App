@@ -60,7 +60,8 @@ export async function ensureWelfareChannels(): Promise<void> {
     name: 'Welfare check prompts',
     description: 'Asks you to confirm you are alert while on duty.',
     importance: AndroidImportance.MAX,
-    sound: 'default',
+    // No `sound`: the phone's default notification sound. (expo-notifications
+    // reads a `sound` string as a file name, and 'default' made it log an error.)
     vibrationPattern: [0, 600, 300, 600],
     lockscreenVisibility: AndroidNotificationVisibility.PUBLIC,
     bypassDnd: true,
@@ -87,7 +88,7 @@ export async function ensureWelfareChannels(): Promise<void> {
     name: 'On-duty reminders',
     description: 'Return to on-duty mode, battery and charger warnings.',
     importance: AndroidImportance.HIGH,
-    sound: 'default',
+    // No `sound`: the phone's default notification sound (see above).
   });
 }
 

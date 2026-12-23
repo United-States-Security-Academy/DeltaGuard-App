@@ -79,7 +79,12 @@ export type PushRegistration =
   | { ok: true; token: string }
   | { ok: false; reason: 'not_device' | 'denied' | 'no_project' | 'error'; message?: string };
 
+/** What was last saved, so the same token isn't written again: "<user>:<token>". */
+let savedToken: string | null = null;
+
 async function saveToken(userId: string, token: string | null): Promise<void> {
+  const key = `${userId}:${token ?? ''}`;
+  if (key === savedToken) return;
   const deviceId = await getOrCreateDeviceId();
   // RLS: only the user's own, non-revoked device row.
   const { error } = await supabase
@@ -88,7 +93,11 @@ async function saveToken(userId: string, token: string | null): Promise<void> {
     .eq('user_id', userId)
     .eq('device_id', deviceId)
     .is('revoked_at', null);
-  if (error) throw new Error(error.message);
+  if (error) {
+    savedToken = null;
+    throw new Error(error.message);
+  }
+  savedToken = key;
 }
 
 /**
@@ -96,10 +105,25 @@ async function saveToken(userId: string, token: string | null): Promise<void> {
  * prompt if needed (right after signing in); otherwise only refresh the token
  * when permission was already given (every app start). Safe to repeat.
  */
-export async function registerForPush(
+export function registerForPush(
   userId: string,
   { ask }: { ask: boolean },
 ): Promise<PushRegistration> {
+  // One registration at a time: a second caller shares the running one.
+  if (!registering) {
+    registering = register(userId, ask).finally(() => {
+      registering = null;
+    });
+  }
+  return registering;
+}
+
+/** The registration in progress, if any. */
+let registering: Promise<PushRegistration> | null = null;
+/** The last native (FCM / APNs) token this phone reported. */
+let knownDeviceToken: string | null = null;
+
+async function register(userId: string, ask: boolean): Promise<PushRegistration> {
   if (!Device.isDevice) return { ok: false, reason: 'not_device' };
   const id = projectId();
   if (!id) return { ok: false, reason: 'no_project' };
@@ -114,7 +138,15 @@ export async function registerForPush(
       await saveToken(userId, null).catch(() => undefined);
       return { ok: false, reason: 'denied' };
     }
-    const { data: token } = await Notifications.getExpoPushTokenAsync({ projectId: id });
+    // Asking for the native token also fires the push token listener (see
+    // watchPushToken). Get it once here and hand it to getExpoPushTokenAsync,
+    // which would otherwise ask (and fire the listener) a second time.
+    const devicePushToken = await Notifications.getDevicePushTokenAsync();
+    knownDeviceToken = String(devicePushToken.data);
+    const { data: token } = await Notifications.getExpoPushTokenAsync({
+      projectId: id,
+      devicePushToken,
+    });
     await saveToken(userId, token);
     return { ok: true, token };
   } catch (e) {
@@ -124,6 +156,7 @@ export async function registerForPush(
 
 /** Before signing out: stop pushes to this phone. Best effort, never blocks for long. */
 export async function unregisterPush(userId: string): Promise<void> {
+  knownDeviceToken = null;
   await Promise.race([
     saveToken(userId, null).catch(() => undefined),
     new Promise((resolve) => setTimeout(resolve, 3000)),
@@ -131,9 +164,19 @@ export async function unregisterPush(userId: string): Promise<void> {
   await Notifications.setBadgeCountAsync(0).catch(() => undefined);
 }
 
-/** Expo can rotate the token; keep the stored one current. */
+/**
+ * The push service can rotate the token; keep the stored one current.
+ *
+ * expo-notifications also fires this listener every time the app itself asks
+ * for the token (getDevicePushTokenAsync emits the token it fetched). Reacting
+ * to those by registering again asked for the token again, an endless loop:
+ * hundreds of user_devices updates in flight, and every other request queued
+ * behind them (pages and messages took 20 s+, 2026-12-22). So only a token
+ * that differs from the one already known, outside a registration, counts.
+ */
 export function watchPushToken(userId: string): () => void {
-  const sub = Notifications.addPushTokenListener(() => {
+  const sub = Notifications.addPushTokenListener(({ data }) => {
+    if (registering || String(data) === knownDeviceToken) return;
     void registerForPush(userId, { ask: false });
   });
   return () => sub.remove();
