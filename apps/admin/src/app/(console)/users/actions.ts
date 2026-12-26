@@ -8,6 +8,7 @@ import {
 } from '@deltaguard/shared';
 import { refresh } from 'next/cache';
 
+import { inviteFailureMessage } from '@/lib/invite-errors';
 import { failed } from '@/lib/server-errors';
 import { type ActionState, invalid } from '@/lib/action-state';
 import { recordAudit } from '@/lib/audit';
@@ -62,7 +63,7 @@ export async function inviteUser(_prev: ActionState, formData: FormData): Promis
       return { ok: false, message: 'Someone with this email already has an account.' };
     }
     logFailure('invite user', error);
-    return { ok: false, message: 'The invite could not be sent. Try again.' };
+    return { ok: false, message: inviteFailureMessage(error) };
   }
 
   // The on_auth_user_created trigger already made a profile (role 'officer').
