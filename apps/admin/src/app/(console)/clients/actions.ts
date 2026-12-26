@@ -10,6 +10,7 @@ import { refresh } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
 
+import { inviteFailureMessage } from '@/lib/invite-errors';
 import { failed } from '@/lib/server-errors';
 import { type ActionState, invalid } from '@/lib/action-state';
 import { recordAudit } from '@/lib/audit';
@@ -126,7 +127,7 @@ export async function inviteClientUser(_prev: ActionState, fd: FormData): Promis
       return { ok: false, message: 'Someone with this email already has an account.' };
     }
     logFailure('invite client user', error);
-    return { ok: false, message: 'The invite could not be sent. Try again.' };
+    return { ok: false, message: inviteFailureMessage(error) };
   }
 
   const link = await supabase.rpc('link_client_user', {
