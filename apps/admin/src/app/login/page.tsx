@@ -4,9 +4,11 @@ import { LoginForm } from './login-form';
 
 const NOTICES: Record<string, string> = {
   not_allowed:
-    'You were signed out: this account does not have access to the admin console. Officers use the DeltaGuard mobile app.',
-  link_invalid: 'That link is invalid or has expired. Ask an admin to send a new invite.',
+    'You were signed out: this account does not have access here. Officers use the DeltaGuard mobile app.',
+  link_invalid:
+    'That link is invalid, expired or already used. Use “Forgot your password?” for a new one, or ask an admin to resend your invite.',
   expired: 'Your session ended after 12 hours. Sign in again.',
+  use_portal: 'You were signed out: client accounts sign in to the Deltacon client portal.',
 };
 
 export default function LoginPage({ searchParams }: PageProps<'/login'>) {

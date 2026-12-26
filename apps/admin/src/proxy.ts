@@ -95,6 +95,13 @@ export async function proxy(request: NextRequest) {
     return secure(response);
   }
 
+  // Client logins use the separate client portal (apps/portal): never a
+  // session here.
+  if (claims.user_role === 'client') {
+    await supabase.auth.signOut({ scope: 'local' });
+    return redirectTo('/login', '?error=use_portal');
+  }
+
   // Officers (and anyone suspended, terminated or without a role claim) are
   // signed out of the console and sent to the login page.
   const isStaff = claims.user_role === 'admin' || claims.user_role === 'supervisor';

@@ -1,7 +1,6 @@
 import { authLinkParamsSchema, setPasswordSchema } from '@deltaguard/shared';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useRef, useState } from 'react';
-import {} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { FormScrollView } from '@/components/keyboard';
@@ -12,10 +11,11 @@ import { fx } from '@/lib/theme';
 
 type Field = 'password' | 'confirm';
 
-// Opened by the invite deep link. Expo Router maps the URL path to this file
-// and the query string to search params:
+// Opened by the invite or password-reset deep link. Expo Router maps the URL
+// path to this file and the query string to search params:
 //   deltaguard://set-password?token_hash=…&type=invite          (dev/store build)
 //   exp://<PC-LAN-IP>:8081/--/set-password?token_hash=…&type=invite (Expo Go)
+// type=recovery comes from "Forgot password?" ((auth)/forgot-password.tsx).
 export default function SetPasswordScreen() {
   const params = useLocalSearchParams<{ token_hash?: string; type?: string }>();
   const { acceptInvite, setPassword, state } = useSession();
@@ -26,9 +26,10 @@ export default function SetPasswordScreen() {
     link.success ? 'confirm' : 'failed',
   );
   const [linkError, setLinkError] = useState<string | null>(
-    link.success ? null : 'This link is incomplete. Open the invite email again.',
+    link.success ? null : 'This link is incomplete. Open the email again.',
   );
   const linkData = link.success ? link.data : null;
+  const isReset = linkData?.type === 'recovery';
   const [password, setPw] = useState('');
   const [confirm, setConfirm] = useState('');
   const [errors, setErrors] = useState<Partial<Record<Field, string>>>({});
@@ -79,20 +80,22 @@ export default function SetPasswordScreen() {
     const signedIn = state.status === 'ready' || state.status === 'unreachable';
     return (
       <SafeAreaView className="flex-1 justify-center gap-4 bg-ink px-6">
-        <Title>{linkType === 'recovery' ? 'Reset your password' : 'Set up your account'}</Title>
+        <Title>{isReset ? 'Reset your password' : 'Set up your account'}</Title>
         {signedIn ? (
           <>
             <Notice tone="error">
-              Someone is already signed in on this phone. Sign out first, then open the link
-              again.
+              {isReset
+                ? 'You’re already signed in on this phone, so your password still works. To change it, sign out first, then open the link again.'
+                : 'Someone is already signed in on this phone. Sign out first, then open the link again.'}
             </Notice>
             <Button title="Back" variant="secondary" onPress={() => router.replace('/')} />
           </>
         ) : (
           <>
             <Body>
-              This link from your DeltaGuard email lets you choose a password. Continue only if you
-              asked for it or were invited by Deltacon.
+              {isReset
+                ? 'This link from your DeltaGuard email lets you choose a new password. Continue only if you asked for it.'
+                : 'This link from your DeltaGuard email lets you choose a password. Continue only if you were invited by Deltacon.'}
             </Body>
             <Button title="Continue" onPress={verify} />
             <Button title="Cancel" variant="secondary" onPress={() => router.replace('/')} />
@@ -107,6 +110,9 @@ export default function SetPasswordScreen() {
       <SafeAreaView className="flex-1 justify-center gap-4 bg-ink px-6">
         <Title>Link not valid</Title>
         <Notice tone="error">{linkError}</Notice>
+        {isReset ? (
+          <Button title="Send a new link" onPress={() => router.replace('/forgot-password')} />
+        ) : null}
         <Button
           title="Go to sign in"
           variant="secondary"
@@ -119,10 +125,11 @@ export default function SetPasswordScreen() {
   return (
     <SafeAreaView className="flex-1" style={fx.screen}>
       <FormScrollView contentContainerClassName="flex-grow justify-center gap-5 px-6 py-8">
-        <Title>Choose your password</Title>
+        <Title>{isReset ? 'Choose a new password' : 'Choose your password'}</Title>
         <Body>
-          You&apos;ll sign in with your email and this password. This phone becomes your registered
-          device.
+          {isReset
+            ? 'You’ll sign in with your email and this new password. Any other place this account is signed in is signed out.'
+            : 'You’ll sign in with your email and this password. This phone becomes your registered device.'}
         </Body>
         <PasswordInput
           label="New password"

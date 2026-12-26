@@ -3,15 +3,15 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { type Href, router } from 'expo-router';
 import type { ComponentProps } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
+import Animated, { FadeInDown } from 'react-native-reanimated';
 
 import { ClockQueueStatus, useNow } from '@/components/clock-panel';
 import { HandoverCard } from '@/components/handover';
 import { dayLabel, ShiftCard } from '@/components/shift-card';
-import { Body, Eyebrow, IconRing, SectionTitle, Title } from '@/components/ui';
+import { Body, Eyebrow, SectionTitle, Title } from '@/components/ui';
 import { clockActionFor, currentShift, useClock } from '@/lib/clock';
 import { useFormSync } from '@/lib/form-sync';
 import { buildLists, useMyForms } from '@/lib/forms';
-import { useUnreadMessageTotal } from '@/lib/messaging';
 import { lessonState, useMyTraining } from '@/lib/training';
 import { useTrainingSync } from '@/lib/training-sync';
 import { useUnreadCount } from '@/lib/notifications';
@@ -52,8 +52,10 @@ export default function HomeScreen() {
 
       {canSeeTab('shifts', profile.role) ? <ShiftNow userId={profile.id} /> : null}
 
-      <SectionTitle>Quick access</SectionTitle>
-      <QuickTiles userId={profile.id} role={profile.role} />
+      {canSeeTab('reports', profile.role) ? <ReportAction /> : null}
+
+      <SectionTitle>Your tools</SectionTitle>
+      <ToolGrid userId={profile.id} role={profile.role} />
     </ScrollView>
   );
 }
@@ -173,11 +175,58 @@ function StatusStrip({
   );
 }
 
-type TileSpec = { key: string; label: string; icon: IconName; href: Href; badge?: number };
+/** The main action: a gold card straight to incident reports. */
+function ReportAction() {
+  return (
+    <Animated.View entering={FadeInDown.duration(420).delay(60)}>
+      <Pressable
+        onPress={() => router.push('/reports')}
+        accessibilityRole="button"
+        accessibilityLabel="Incident reports: file or check a report"
+        className="flex-row items-center gap-4 overflow-hidden rounded-3xl p-5 active:opacity-90"
+        style={fx.gold}
+      >
+        {/* A soft ring in the corner, for depth. */}
+        <View
+          pointerEvents="none"
+          className="absolute -right-10 -top-12 h-40 w-40 rounded-full"
+          style={{ backgroundColor: 'rgba(255,255,255,0.16)' }}
+        />
+        <View
+          className="h-12 w-12 items-center justify-center rounded-2xl"
+          style={{ backgroundColor: brand.ink }}
+        >
+          <Ionicons name="document-text" size={24} color={brand.gold} />
+        </View>
+        <View className="flex-1">
+          <Text className="text-lg font-extrabold text-ink">Incident reports</Text>
+          <Text className="text-sm font-medium text-ink/70">
+            File a report with photos, even offline
+          </Text>
+        </View>
+        <View
+          className="h-9 w-9 items-center justify-center rounded-full"
+          style={{ backgroundColor: 'rgba(5,14,29,0.12)' }}
+        >
+          <Ionicons name="arrow-forward" size={18} color={brand.ink} />
+        </View>
+      </Pressable>
+    </Animated.View>
+  );
+}
 
-/** The app's sections as a grid of tiles. */
-function QuickTiles({ userId, role }: { userId: string; role: UserRole }) {
-  const unreadMessages = useUnreadMessageTotal(userId);
+type Tool = {
+  key: string;
+  label: string;
+  /** One short line under the label (a count when something is waiting). */
+  detail: string;
+  icon: IconName;
+  href: Href;
+  badge: number;
+};
+
+/** Everything that isn't a tab, as a grid of cards with live counts. */
+function ToolGrid({ userId, role }: { userId: string; role: UserRole }) {
   const unreadAlerts = useUnreadCount(userId);
   const forms = useMyForms(userId);
   const { items: localForms } = useFormSync();
@@ -189,63 +238,53 @@ function QuickTiles({ userId, role }: { userId: string; role: UserRole }) {
     (l) => !lessonState(l, trainingLocal).done,
   ).length;
 
-  const all: (TileSpec & { tab?: Parameters<typeof canSeeTab>[0] })[] = [
-    { key: 'shifts', tab: 'shifts', label: 'Shifts', icon: 'calendar-outline', href: '/shifts' },
-    { key: 'sites', tab: 'sites', label: 'Sites', icon: 'location-outline', href: '/sites' },
-    {
-      key: 'reports',
-      tab: 'reports',
-      label: 'Reports',
-      icon: 'document-text-outline',
-      href: '/reports',
-    },
-    {
-      key: 'messages',
-      tab: 'messages',
-      label: 'Messages',
-      icon: 'chatbubbles-outline',
-      href: '/messages',
-      badge: unreadMessages,
-    },
+  const tools: Tool[] = [
+    ...(canSeeTab('sites', role)
+      ? [
+          {
+            key: 'sites',
+            label: 'Sites',
+            detail: 'Instructions and contacts',
+            icon: 'business' as const,
+            href: '/sites' as const,
+            badge: 0,
+          },
+        ]
+      : []),
     {
       key: 'forms',
       label: 'Forms',
-      icon: 'clipboard-outline',
+      detail: formsToDo > 0 ? `${formsToDo} to fill in` : 'All done',
+      icon: 'clipboard',
       href: '/forms',
       badge: formsToDo,
     },
     {
       key: 'training',
       label: 'Training',
-      icon: 'school-outline',
+      detail: trainingToDo > 0 ? `${trainingToDo} to complete` : 'Up to date',
+      icon: 'school',
       href: '/training',
       badge: trainingToDo,
     },
     {
       key: 'alerts',
       label: 'Alerts',
-      icon: 'notifications-outline',
+      detail: unreadAlerts > 0 ? `${unreadAlerts} unread` : 'No new alerts',
+      icon: 'notifications',
       href: '/notifications',
       badge: unreadAlerts,
     },
-    {
-      key: 'profile',
-      tab: 'profile',
-      label: 'Profile',
-      icon: 'person-circle-outline',
-      href: '/profile',
-    },
   ];
-  const tiles = all.filter((t) => !t.tab || canSeeTab(t.tab, role));
-  const rows: TileSpec[][] = [];
-  for (let i = 0; i < tiles.length; i += 2) rows.push(tiles.slice(i, i + 2));
+  const rows: Tool[][] = [];
+  for (let i = 0; i < tools.length; i += 2) rows.push(tools.slice(i, i + 2));
 
   return (
     <View className="gap-4">
-      {rows.map((row) => (
+      {rows.map((row, r) => (
         <View key={row.map((t) => t.key).join()} className="flex-row gap-4">
-          {row.map((tile) => (
-            <Tile key={tile.key} tile={tile} />
+          {row.map((tool, c) => (
+            <ToolCard key={tool.key} tool={tool} order={r * 2 + c} />
           ))}
           {row.length === 1 ? <View className="flex-1" /> : null}
         </View>
@@ -254,31 +293,45 @@ function QuickTiles({ userId, role }: { userId: string; role: UserRole }) {
   );
 }
 
-function Tile({ tile }: { tile: TileSpec }) {
-  const badge = tile.badge ?? 0;
+function ToolCard({ tool, order }: { tool: Tool; order: number }) {
+  const waiting = tool.badge > 0;
   return (
-    <Pressable
-      // Tabs switch in place; the inbox and forms are pushed on top of the tabs.
-      onPress={() =>
-        tile.key === 'alerts' || tile.key === 'forms' || tile.key === 'training'
-          ? router.push(tile.href)
-          : router.navigate(tile.href)
-      }
-      accessibilityRole="button"
-      accessibilityLabel={badge > 0 ? `${tile.label}, ${badge} unread` : tile.label}
-      className="flex-1 items-center justify-center gap-3 rounded-3xl border border-white/[0.06] py-5 active:opacity-80"
-      style={fx.glass}
-    >
-      <IconRing name={tile.icon} size={48} />
-      <Text className="text-xs font-extrabold uppercase tracking-[2px] text-white">
-        {tile.label}
-      </Text>
-      {badge > 0 ? (
-        <View className="absolute right-4 top-4 min-w-6 items-center rounded-full bg-gold px-1.5 py-0.5">
-          <Text className="text-[11px] font-bold text-ink">{badge > 99 ? '99+' : badge}</Text>
+    <Animated.View style={{ flex: 1 }} entering={FadeInDown.duration(420).delay(120 + order * 70)}>
+      <Pressable
+        onPress={() => router.push(tool.href)}
+        accessibilityRole="button"
+        accessibilityLabel={`${tool.label}, ${tool.detail}`}
+        className="gap-4 rounded-3xl border border-white/[0.06] p-4 active:opacity-80"
+        style={waiting ? fx.glassGlow : fx.glass}
+      >
+        <View className="flex-row items-start justify-between">
+          <View
+            className="h-12 w-12 items-center justify-center rounded-2xl"
+            style={{ backgroundColor: 'rgba(214,181,98,0.12)' }}
+          >
+            <Ionicons name={tool.icon} size={23} color={brand.gold} />
+          </View>
+          {waiting ? (
+            <View className="min-w-6 items-center rounded-full bg-gold px-2 py-0.5">
+              <Text className="text-[11px] font-extrabold text-ink">
+                {tool.badge > 99 ? '99+' : tool.badge}
+              </Text>
+            </View>
+          ) : (
+            <Ionicons name="chevron-forward" size={16} color="rgba(255,255,255,0.3)" />
+          )}
         </View>
-      ) : null}
-    </Pressable>
+        <View className="gap-0.5">
+          <Text className="text-base font-extrabold text-white">{tool.label}</Text>
+          <Text
+            numberOfLines={1}
+            className={waiting ? 'text-xs font-semibold text-gold' : 'text-xs text-white/55'}
+          >
+            {tool.detail}
+          </Text>
+        </View>
+      </Pressable>
+    </Animated.View>
   );
 }
 

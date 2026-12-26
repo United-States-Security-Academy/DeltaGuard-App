@@ -10,6 +10,7 @@ import { createClient } from '@/lib/supabase/server';
 
 import { deleteClient } from '../actions';
 import { ClientForm } from '../client-form';
+import { PortalAccess } from './portal-access';
 import { loadFailed } from '@/lib/server-errors';
 
 type Props = PageProps<'/clients/[id]'>;
@@ -91,6 +92,8 @@ async function ClientContent({ params }: Pick<Props, 'params'>) {
           </Table>
         )}
       </Card>
+
+      {isAdmin ? <PortalAccess clientId={client.id} /> : null}
 
       {isAdmin ? (
         <Card title="Client details">

@@ -223,8 +223,7 @@ function Lesson({ id, userId }: { id: string; userId: string }) {
               {lesson.assessment
                 ? 'Read every page to unlock the quiz. '
                 : 'Read every page to complete this lesson. '}
-              {unreadSummary(unread)}{' '}
-              A page counts after a couple of seconds on screen.
+              {unreadSummary(unread)} A page counts after a couple of seconds on screen.
             </Text>
             {nextUnread !== undefined && nextUnread !== page ? (
               <Button

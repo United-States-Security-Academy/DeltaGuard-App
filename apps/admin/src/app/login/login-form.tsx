@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useActionState } from 'react';
 
 import { PasswordField } from '@/components/password-field';
@@ -14,7 +15,7 @@ export function LoginForm({ notice }: { notice?: string }) {
   );
 
   return (
-    <AuthCard title="Sign in to DeltaGuard Admin">
+    <AuthCard title="Sign in to DeltaGuard">
       <form action={action} className="flex flex-col gap-4">
         <Field
           label="Email"
@@ -35,6 +36,12 @@ export function LoginForm({ notice }: { notice?: string }) {
         <Button type="submit" disabled={pending}>
           {pending ? 'Signing in…' : 'Sign in'}
         </Button>
+        <Link
+          href="/login/forgot-password"
+          className="text-center text-sm font-medium underline underline-offset-4"
+        >
+          Forgot your password?
+        </Link>
       </form>
     </AuthCard>
   );

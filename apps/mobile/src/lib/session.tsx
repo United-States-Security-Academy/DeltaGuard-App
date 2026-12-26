@@ -14,6 +14,7 @@ import { AppState } from 'react-native';
 import { type AccessResult, type Profile, verifyAccess } from './access';
 import { queryClient } from './query-client';
 import { authenticateOwner, type UnlockResult } from './biometric';
+import { closeGuide, openGuide } from './guide';
 import { forgetSavedPushToken, registerForPush, unregisterPush, watchPushToken } from './push';
 import { supabase } from './supabase';
 import { wipeLocalData } from './wipe';
@@ -81,6 +82,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     forgetSavedPushToken();
     // Forget everything fetched for this user (details, licences, sites).
     queryClient.clear();
+    closeGuide();
     setLocked(false);
     setState({ status: 'signedOut', notice });
   }, []);
@@ -191,6 +193,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       const { data, error } = await supabase.auth.signInWithPassword({ email, password });
       if (error || !data.user) return 'Incorrect email or password.';
       // They just proved who they are with a password: no biometric prompt.
+      // The app guide opens once they're in (components/app-guide.tsx).
+      openGuide();
       await enter(data.user.id, true);
       return null;
     },
@@ -199,15 +203,21 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const acceptInvite = useCallback(async (params: AuthLinkParams) => {
     const { error } = await supabase.auth.verifyOtp(params);
-    return error
-      ? 'This link is invalid or has expired. Ask an admin to resend your invite.'
-      : null;
+    if (!error) return null;
+    return params.type === 'recovery'
+      ? 'This link is invalid, expired or already used. Ask for a new one.'
+      : 'This link is invalid or has expired. Ask an admin to resend your invite.';
   }, []);
 
   const setPassword = useCallback(
     async (password: string) => {
       const { data, error } = await supabase.auth.updateUser({ password });
       if (error || !data.user) return error?.message ?? 'Could not save your password.';
+      // A new password ends every other session of this account (after a
+      // reset, whoever else knew the old one). Best effort: it never stops
+      // the person getting in.
+      await supabase.auth.signOut({ scope: 'others' }).catch(() => undefined);
+      openGuide();
       await enter(data.user.id, true);
       return null;
     },

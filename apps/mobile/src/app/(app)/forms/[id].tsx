@@ -318,7 +318,6 @@ function EditForm({
     );
   }
 
-
   return (
     <View className="flex-1" style={fx.screen}>
       <Stack.Screen options={{ title: v.title }} />

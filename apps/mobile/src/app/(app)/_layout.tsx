@@ -1,6 +1,9 @@
 import { Stack } from 'expo-router';
 import { View } from 'react-native';
 
+import type { UserRole } from '@deltaguard/shared';
+
+import { AppGuide } from '@/components/app-guide';
 import { stackScreenOptions } from '@/components/header';
 import { SosButton, SosCountdown, SosScreen } from '@/components/sos';
 import { WelfarePrompt } from '@/components/welfare-prompt';
@@ -21,10 +24,24 @@ export default function AppLayout() {
   const { state } = useSession();
   // The root layout only renders this group when signed in.
   if (state.status !== 'ready') return null;
-  return <SignedInApp userId={state.profile.id} fullName={state.profile.fullName} />;
+  return (
+    <SignedInApp
+      userId={state.profile.id}
+      fullName={state.profile.fullName}
+      role={state.profile.role}
+    />
+  );
 }
 
-function SignedInApp({ userId, fullName }: { userId: string; fullName: string | null }) {
+function SignedInApp({
+  userId,
+  fullName,
+  role,
+}: {
+  userId: string;
+  fullName: string | null;
+  role: UserRole;
+}) {
   // App Attest / Play Integrity + device signals (lib/integrity.ts).
   useDeviceIntegrity();
   return (
@@ -54,6 +71,23 @@ function SignedInApp({ userId, fullName }: { userId: string; fullName: string | 
                       name="sos-alert/[id]"
                       options={{ title: 'SOS alert', headerBackTitle: 'Back' }}
                     />
+                    {/* Sites and Reports (Home tiles; not tabs, so they get a back button). */}
+                    <Stack.Screen
+                      name="sites"
+                      options={{ title: 'Sites', headerBackTitle: 'Back' }}
+                    />
+                    <Stack.Screen
+                      name="reports/index"
+                      options={{ title: 'Reports', headerBackTitle: 'Back' }}
+                    />
+                    <Stack.Screen
+                      name="reports/draft/[id]"
+                      options={{ title: 'Incident report', headerBackTitle: 'Reports' }}
+                    />
+                    <Stack.Screen
+                      name="reports/incident/[id]"
+                      options={{ title: 'Incident report', headerBackTitle: 'Reports' }}
+                    />
                     {/* Forms (opened from the Home tile or a push). */}
                     <Stack.Screen
                       name="forms/index"
@@ -80,6 +114,9 @@ function SignedInApp({ userId, fullName }: { userId: string; fullName: string | 
                     <Stack.Screen name="on-duty" options={{ headerShown: false }} />
                   </Stack>
                   <SosButton />
+                  {/* The app guide after a password sign-in (and from Profile); the
+                      SOS countdown, alert and welfare prompt below still sit on top. */}
+                  <AppGuide role={role} fullName={fullName} />
                 </View>
                 <SosCountdown />
                 <SosScreen />

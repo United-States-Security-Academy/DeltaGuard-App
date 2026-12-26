@@ -24,7 +24,7 @@ export const REAUTH_MINUTES = 10;
 type Amr = { method?: unknown; timestamp?: unknown }[];
 
 /** Unix seconds of the latest `method` entry in the JWT's amr claim. */
-function amrTime(amr: unknown, method?: string): number | null {
+export function amrTime(amr: unknown, method?: string): number | null {
   if (!Array.isArray(amr)) return null;
   const times = (amr as Amr)
     .filter((a) => (method ? a.method === method : true))

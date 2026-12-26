@@ -281,6 +281,50 @@ export type Database = {
         }
         Relationships: []
       }
+      client_users: {
+        Row: {
+          client_id: string
+          created_at: string
+          created_by: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          client_id: string
+          created_at?: string
+          created_by?: string | null
+          user_id: string
+        }
+        Update: {
+          client_id?: string
+          created_at?: string
+          created_by?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "client_users_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "client_users_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "client_users_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       clients: {
         Row: {
           contact_person: string | null
@@ -3770,6 +3814,10 @@ export type Database = {
         }[]
       }
       lesson_visible_to_me: { Args: { p_lesson_id: string }; Returns: boolean }
+      link_client_user: {
+        Args: { p_client_id: string; p_user_id: string }
+        Returns: undefined
+      }
       list_conversations: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -3884,6 +3932,152 @@ export type Database = {
           p_value: Json
         }
         Returns: string[]
+      }
+      portal_activity_entries: {
+        Args: { p_report_id: string }
+        Returns: {
+          description: string
+          id: string
+          occurred_at: string
+          photo_path: string
+          type: string
+        }[]
+      }
+      portal_activity_report: {
+        Args: { p_id: string }
+        Returns: {
+          id: string
+          officer_name: string
+          shift_ends_at: string
+          shift_starts_at: string
+          site_id: string
+          site_name: string
+          site_time_zone: string
+        }[]
+      }
+      portal_activity_reports: {
+        Args: { p_from: string; p_site_id?: string; p_to: string }
+        Returns: {
+          entry_count: number
+          id: string
+          last_entry_at: string
+          officer_name: string
+          photo_count: number
+          shift_ends_at: string
+          shift_starts_at: string
+          site_id: string
+          site_name: string
+          site_time_zone: string
+        }[]
+      }
+      portal_can_read_file: {
+        Args: { p_bucket: string; p_name: string }
+        Returns: boolean
+      }
+      portal_client_id: { Args: Record<PropertyKey, never>; Returns: string }
+      portal_hours: {
+        Args: { p_from: string; p_to: string }
+        Returns: {
+          approved_minutes: number
+          month: string
+          pending_minutes: number
+          shifts_missed: number
+          shifts_worked: number
+          site_id: string
+          site_name: string
+        }[]
+      }
+      portal_incident: {
+        Args: { p_id: string }
+        Returns: {
+          approved_at: string
+          category: string
+          description: string
+          id: string
+          occurred_at: string
+          officer_name: string
+          people_involved: string
+          photos: Json
+          police_called: boolean
+          severity: string
+          shift_ends_at: string
+          shift_starts_at: string
+          site_address: string
+          site_id: string
+          site_name: string
+          site_time_zone: string
+          submitted_at: string
+        }[]
+      }
+      portal_incidents: {
+        Args: { p_from: string; p_site_id?: string; p_to: string }
+        Returns: {
+          approved_at: string
+          category: string
+          id: string
+          occurred_at: string
+          photo_count: number
+          police_called: boolean
+          severity: string
+          site_id: string
+          site_name: string
+          site_time_zone: string
+          summary: string
+        }[]
+      }
+      portal_me: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          client_id: string
+          client_name: string
+          company_time_zone: string
+          email: string
+          full_name: string
+        }[]
+      }
+      portal_post_orders: {
+        Args: { p_site_id?: string }
+        Returns: {
+          acknowledged: Json
+          body: string
+          id: string
+          not_acknowledged: Json
+          published_at: string
+          site_id: string
+          site_name: string
+          title: string
+          version: number
+        }[]
+      }
+      portal_require_client: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      portal_shifts: {
+        Args: { p_from: string; p_site_id?: string; p_to: string }
+        Returns: {
+          arrived_late: boolean
+          clock_in_at: string
+          clock_out_at: string
+          ends_at: string
+          id: string
+          officer_name: string
+          site_id: string
+          site_name: string
+          site_time_zone: string
+          starts_at: string
+          status: string
+        }[]
+      }
+      portal_sites: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          active: boolean
+          address: string
+          id: string
+          name: string
+          time_zone: string
+        }[]
       }
       post_orders_pending: {
         Args: { p_at?: string; p_officer_id: string; p_site_id: string }
@@ -4646,7 +4840,7 @@ export type Database = {
       show_answers_after: "never" | "after_pass" | "after_final_attempt"
       sos_status: "active" | "acknowledged" | "resolved" | "false_alarm"
       timesheet_status: "pending" | "approved"
-      user_role: "admin" | "supervisor" | "officer"
+      user_role: "admin" | "supervisor" | "officer" | "client"
       welfare_check_status:
         | "scheduled"
         | "prompted"
@@ -4815,7 +5009,7 @@ export const Constants = {
       show_answers_after: ["never", "after_pass", "after_final_attempt"],
       sos_status: ["active", "acknowledged", "resolved", "false_alarm"],
       timesheet_status: ["pending", "approved"],
-      user_role: ["admin", "supervisor", "officer"],
+      user_role: ["admin", "supervisor", "officer", "client"],
       welfare_check_status: [
         "scheduled",
         "prompted",

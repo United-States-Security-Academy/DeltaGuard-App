@@ -83,6 +83,8 @@ const ADMIN_ONLY = new Set([
   'updateWelfarePolicy',
   'deleteWelfarePolicy',
   'setOfficerWelfare',
+  'inviteClientUser',
+  'setClientUserAccess',
 ]);
 const STAFF = new Set([
   'reviewFormSubmission',
@@ -100,7 +102,14 @@ const STAFF = new Set([
   'reauthenticate',
 ]);
 /** Before or outside a staff session, each with its own check (tested below). */
-const PRE_AUTH = new Set(['signIn', 'signOut', 'setPassword', 'startMfa', 'verifyMfa']);
+const PRE_AUTH = new Set([
+  'signIn',
+  'signOut',
+  'setPassword',
+  'startMfa',
+  'verifyMfa',
+  'requestReset',
+]);
 /** Need the authenticator code entered in the last few minutes. */
 const SENSITIVE = ['changeRole', 'setEmploymentStatus', 'resetDevice'];
 
@@ -134,6 +143,7 @@ describe('server actions', () => {
   const refused: [string, () => void, RegExp][] = [
     ['signed out', () => signInAs('nobody'), /^\/login\?error=not_allowed$/],
     ['an officer', () => signInAs('officer'), /^\/login\?error=not_allowed$/],
+    ['a client portal login', () => signInAs('client'), /^\/login\?error=not_allowed$/],
     ['staff without MFA (aal1)', () => signInAs('admin', { aal: 'aal1' }), /^\/login/],
     [
       'an admin suspended since the token was issued',
@@ -204,6 +214,14 @@ describe('server actions', () => {
     expect((r.result as { reauthUrl?: string } | null)?.reauthUrl).toBeUndefined();
   });
 
+  it('setClientUserAccess asks for the authenticator code again when it is stale', async () => {
+    const fn = actions.find(([n]) => n === 'setClientUserAccess')![1];
+    signInAs('admin', { mfaMinutesAgo: 30 });
+    const r = await outcome(() => call(fn));
+    expect(r.result).toMatchObject({ ok: false, reauthUrl: '/reauth?next=%2Fclients' });
+    expect(state.calls).toEqual([]);
+  });
+
   describe('pre-auth actions', () => {
     const get = (name: string) => actions.find(([n]) => n === name)![1];
 
@@ -218,6 +236,13 @@ describe('server actions', () => {
         expect(state.calls).toEqual([]);
       },
     );
+
+    it('"Forgot password?" refuses a malformed email and reads no data', async () => {
+      const fd = new FormData();
+      fd.set('email', 'not-an-email');
+      expect(await get('requestReset')(null, fd)).toMatchObject({ ok: false });
+      expect(state.calls).toEqual([]);
+    });
 
     it('setting a password needs a signed-in invitee', async () => {
       signInAs('nobody');
@@ -274,7 +299,10 @@ describe('route handlers', () => {
     ['a suspended admin', () => signInAs('admin', { liveStatus: 'suspended' })],
     ['a session older than 12 hours', () => signInAs('admin', { signedInHoursAgo: 13 })],
   ];
-  for (const [who, setup] of refused) {
+  for (const [who, setup] of [
+    ...refused,
+    ['a client portal login', () => signInAs('client')] as [string, () => void],
+  ]) {
     it.each(routes)(
       `${who}: %s %s is refused before any data access`,
       async (file, method, handler) => {
