@@ -2,7 +2,7 @@ import { APP_NAME, signInSchema } from '@deltaguard/shared';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import logo from '@/assets/images/logo.png';
@@ -102,6 +102,17 @@ export default function SignInScreen() {
 
         <Button title="Sign in" onPress={onSubmit} loading={busy} />
 
+        <Pressable
+          accessibilityRole="link"
+          hitSlop={12}
+          className="self-center active:opacity-60"
+          onPress={() =>
+            router.push({ pathname: '/forgot-password', params: email ? { email } : {} })
+          }
+        >
+          <Text className="text-sm font-semibold text-gold">Forgot your password?</Text>
+        </Pressable>
+
         <View className="flex-row items-center gap-3">
           <View className="h-px flex-1 bg-white/10" />
           <Text className="text-xs uppercase tracking-widest text-white/40">Need help</Text>
@@ -109,8 +120,8 @@ export default function SignInScreen() {
         </View>
 
         <Text className="text-center text-sm leading-5 text-white/60">
-          Forgot your password or changed phones? Contact your supervisor or an administrator. This
-          phone becomes your registered device the first time you sign in.
+          Changed phones? Contact your supervisor or an administrator. This phone becomes your
+          registered device the first time you sign in.
         </Text>
       </FormScrollView>
     </SafeAreaView>

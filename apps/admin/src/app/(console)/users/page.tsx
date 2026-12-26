@@ -31,10 +31,14 @@ async function UsersContent() {
     supabase
       .from('profiles')
       .select('id, full_name, phone, role, employment_status')
+      // Client portal logins are managed on their client's page.
+      .neq('role', 'client')
       .order('full_name', { ascending: true, nullsFirst: false }),
     supabase
       .from('user_devices')
-      .select('user_id, platform, registered_at, integrity_status, integrity_checked_at, integrity_signals')
+      .select(
+        'user_id, platform, registered_at, integrity_status, integrity_checked_at, integrity_signals',
+      )
       .is('revoked_at', null),
     listAllAuthUsers(),
   ]);
@@ -43,6 +47,10 @@ async function UsersContent() {
     return <p className="text-red-600">{loadFailed('users', profiles.error)}</p>;
   }
 
+  // Staff and officers only (the query already leaves client logins out).
+  const people = profiles.data.flatMap((p) =>
+    p.role === 'client' ? [] : [{ ...p, role: p.role }],
+  );
   const emailById = new Map(authUsers.map((u) => [u.id, u]));
   const deviceById = new Map((devices.data ?? []).map((d) => [d.user_id, d]));
 
@@ -63,7 +71,7 @@ async function UsersContent() {
             </tr>
           </thead>
           <tbody>
-            {profiles.data.map((p) => {
+            {people.map((p) => {
               const authUser = emailById.get(p.id);
               const device = deviceById.get(p.id);
               const invited = authUser && !authUser.last_sign_in_at;

@@ -3,9 +3,11 @@ import type { UserRole } from '@deltaguard/shared';
 export type TabName = 'index' | 'shifts' | 'sites' | 'reports' | 'messages' | 'profile';
 
 /**
- * Which tabs each role sees. Admins run scheduling and reporting from the
- * web console, so on the phone they only get Home, Messages and Profile.
- * This only hides buttons: what data each role can read is enforced by RLS.
+ * Which parts of the app each role sees. The tab bar shows Home, Shifts,
+ * Messages and Profile (components/tab-bar.tsx); Sites and Reports open from
+ * Home. Admins run scheduling and reporting from the web console, so on the
+ * phone they only get Home, Messages and Profile. This only hides buttons:
+ * what data each role can read is enforced by RLS.
  */
 export const TAB_ACCESS: Record<TabName, readonly UserRole[]> = {
   index: ['officer', 'supervisor', 'admin'],

@@ -21,12 +21,18 @@ export async function setPassword(_prev: ActionState, formData: FormData): Promi
 
   const { error } = await supabase.auth.updateUser({ password: parsed.data.password });
   if (error) return failed(error);
+  // A new password ends every other session of this account (after a reset,
+  // whoever else knew the old one). Best effort.
+  await supabase.auth.signOut({ scope: 'others' }).catch(() => undefined);
 
   const role = data.claims.user_role;
   if (role === 'admin' || role === 'supervisor') redirect(MFA_REQUIRED ? '/mfa' : '/');
 
-  // Officers never use the console: sign them out here.
+  // Officers and clients never use the console: sign them out here.
   await supabase.auth.signOut({ scope: 'local' });
+  if (role === 'client') {
+    return { ok: true, message: 'Password set. Sign in to the Deltacon client portal.' };
+  }
   return {
     ok: true,
     message: 'Password set. You can now sign in on the DeltaGuard mobile app.',

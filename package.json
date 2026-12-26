@@ -8,6 +8,7 @@
   "scripts": {
     "dev:mobile": "pnpm --filter @deltaguard/mobile start",
     "dev:admin": "pnpm --filter @deltaguard/admin dev",
+    "dev:portal": "pnpm --filter @deltaguard/portal dev",
     "typecheck": "turbo run typecheck",
     "lint": "turbo run lint",
     "format": "prettier --write .",

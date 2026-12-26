@@ -21,7 +21,7 @@ const now = () => Math.floor(Date.now() / 1000);
 
 /** Sets who is "signed in". `mfaMinutesAgo` = when TOTP was last entered. */
 export function signInAs(
-  who: 'nobody' | 'officer' | 'supervisor' | 'admin',
+  who: 'nobody' | 'officer' | 'supervisor' | 'admin' | 'client',
   opts: {
     aal?: 'aal1' | 'aal2';
     liveStatus?: string;
@@ -37,6 +37,19 @@ export function signInAs(
     return;
   }
   const signedIn = now() - (opts.signedInHoursAgo ?? 1) * 3600;
+  if (who === 'client') {
+    // Client portal logins: password only (aal1, no TOTP).
+    state.claims = {
+      sub: '00000000-0000-4000-8000-000000000001',
+      email: 'client@test.local',
+      user_role: 'client',
+      employment_status: 'active',
+      aal: 'aal1',
+      amr: [{ method: 'password', timestamp: signedIn }],
+    };
+    state.profile = { role: 'client', employment_status: opts.liveStatus ?? 'active' };
+    return;
+  }
   state.claims = {
     sub: '00000000-0000-4000-8000-000000000001',
     email: `${who}@test.local`,
@@ -116,8 +129,16 @@ export function fakeServerClient() {
     },
     from: (table: string) => query(table),
     rpc: (name: string) => {
-      state.calls.push(`rpc:${name}`);
-      return Promise.resolve(BLOCKED);
+      const run = () => {
+        state.calls.push(`rpc:${name}`);
+        return Promise.resolve(BLOCKED);
+      };
+      return {
+        then: (resolve: (v: unknown) => void, reject: (e: unknown) => void) =>
+          run().then(resolve, reject),
+        maybeSingle: () => run(),
+        single: () => run(),
+      };
     },
     storage: recorder('storage'),
   };

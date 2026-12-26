@@ -6,6 +6,7 @@ Internal app for Deltacon Security.
 | ------------------------ | ----------------------------------------------------------------------- |
 | `apps/mobile`            | Officer & supervisor app: Expo SDK 58, Expo Router, NativeWind v4       |
 | `apps/admin`             | Web admin for admins & supervisors: Next.js 16 (App Router), Tailwind 4 |
+| `apps/portal`            | Client portal (read-only, one page per site): Next.js 16, Tailwind 4    |
 | `packages/shared`        | Shared TypeScript types, Zod schemas, constants (`@deltaguard/shared`)  |
 | `packages/eslint-config` | Shared ESLint rules (`@deltaguard/eslint-config`)                       |
 | `supabase`               | Supabase CLI project: `migrations/`, `functions/`, `config.toml`        |
@@ -18,6 +19,7 @@ Requires Node 22+ and pnpm (`npm i -g pnpm`).
 pnpm install
 cp apps/mobile/.env.example apps/mobile/.env
 cp apps/admin/.env.example apps/admin/.env.local
+cp apps/portal/.env.example apps/portal/.env.local
 ```
 
 Fill in the Supabase URL and anon key from the Supabase dashboard (Project Settings → API).
@@ -27,6 +29,7 @@ Fill in the Supabase URL and anon key from the Supabase dashboard (Project Setti
 ```sh
 pnpm dev:mobile   # Expo dev server (scan the QR code with Expo Go)
 pnpm dev:admin    # Next.js on http://localhost:3000
+pnpm dev:portal   # client portal on http://localhost:3001
 pnpm typecheck    # tsc across all workspaces (via Turborepo)
 pnpm lint         # ESLint across all workspaces (via Turborepo)
 pnpm format       # Prettier
@@ -93,6 +96,17 @@ sender in `supabase/functions/_shared/`). Per Supabase project:
 5. Authentication > Rate Limits: raise "emails sent per hour" (the default 2 applies to the hook too).
 
 Invite links go to `ADMIN_CONSOLE_URL/auth/accept`, so the Dashboard email templates are no longer used.
+Client portal logins' invite (and reset) links go to `PORTAL_URL/auth/accept` instead: set the secret
+`PORTAL_URL=https://<portal-url>` too, or client invites fail ("The invite could not be sent").
+
+### Client portal (Vercel)
+
+A second Vercel project from the same repo, **Root Directory** `apps/portal`, with its own domain
+(e.g. `portal.<domain>`). Environment variables: ONLY `NEXT_PUBLIC_SUPABASE_URL`,
+`NEXT_PUBLIC_SUPABASE_ANON_KEY` and `ENABLE_EXPERIMENTAL_COREPACK=1`. Never give it the service role
+key: it reads everything as the signed-in client through the `portal_*` database functions. Add its
+address to Supabase Authentication > URL Configuration > Redirect URLs, and set `PORTAL_URL` (above).
+Clients are invited from a client's page in the admin console ("Client portal access").
 
 ### SMS and voice calls (Twilio)
 

@@ -24,6 +24,9 @@ export const AUDIT_ACTION_LABELS = {
   welfare_resumed: 'Welfare checks resumed',
   welfare_setting_changed: 'Welfare setting changed',
   upload_rejected: 'Upload rejected',
+  client_access_granted: 'Client portal access given',
+  password_reset_requested: 'Password reset requested',
+  password_changed: 'Password changed',
 } as const;
 
 export type AuditAction = keyof typeof AUDIT_ACTION_LABELS;
@@ -41,6 +44,7 @@ export const ALERT_ACTIONS: readonly AuditAction[] = [
   'bulk_download',
   'report_export',
   'upload_rejected',
+  'password_changed',
 ];
 
 export function auditActionLabel(action: string): string {

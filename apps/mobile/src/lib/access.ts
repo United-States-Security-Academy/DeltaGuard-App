@@ -20,6 +20,8 @@ export const ACCESS_MESSAGES = {
   deviceReset:
     'Your registered device was reset by an admin. Sign in again to register this phone.',
   unsupported: 'DeltaGuard only runs on iOS and Android phones.',
+  client:
+    'This app is for Deltacon officers and supervisors. Clients sign in to the client portal in a web browser.',
 } as const;
 
 const denied = (message: string): AccessResult => ({ ok: false, kind: 'denied', message });
@@ -49,7 +51,16 @@ export async function verifyAccess(userId: string, allowRegister: boolean): Prom
     .eq('id', userId)
     .maybeSingle();
   if (profileError) return unreachable();
-  if (!profile || profile.employment_status !== 'active') return denied(ACCESS_MESSAGES.inactive);
+  if (!profile) {
+    // Client portal logins can't read their profile (phase 24b): say where they belong.
+    const { data: claims } = await supabase.auth.getClaims();
+    return denied(
+      claims?.claims.user_role === 'client' ? ACCESS_MESSAGES.client : ACCESS_MESSAGES.inactive,
+    );
+  }
+  if (profile.employment_status !== 'active' || profile.role === 'client') {
+    return denied(profile.role === 'client' ? ACCESS_MESSAGES.client : ACCESS_MESSAGES.inactive);
+  }
 
   const deviceId = await getOrCreateDeviceId();
   const { data: active, error: deviceError } = await supabase

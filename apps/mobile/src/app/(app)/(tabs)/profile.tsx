@@ -24,6 +24,7 @@ import {
   Title,
 } from '@/components/ui';
 import { getOrCreateDeviceId } from '@/lib/device';
+import { openGuide } from '@/lib/guide';
 import { openLicenceScan, useMyDetails, useMyQualifications } from '@/lib/queries';
 import { sendSentryTestError } from '@/lib/sentry';
 import { useSession } from '@/lib/session';
@@ -182,6 +183,26 @@ function Profile({
           {/* Shown so an admin can confirm which phone is registered. */}
           <InfoRow label="Device ID" value={deviceId ? `${deviceId.slice(0, 8)}…` : '…'} />
         </Card>
+      </Pressable>
+
+      <SectionTitle>Help</SectionTitle>
+      <Pressable
+        onPress={openGuide}
+        accessibilityRole="button"
+        className="flex-row items-center gap-4 rounded-3xl border border-white/[0.06] p-4 active:opacity-80"
+        style={fx.glass}
+      >
+        <View
+          className="h-11 w-11 items-center justify-center rounded-2xl"
+          style={{ backgroundColor: 'rgba(214,181,98,0.12)' }}
+        >
+          <Ionicons name="compass-outline" size={22} color={brand.gold} />
+        </View>
+        <View className="flex-1">
+          <Text className="text-base font-bold text-white">App guide</Text>
+          <Text className="text-xs text-white/60">A quick tour of what the app does</Text>
+        </View>
+        <Ionicons name="chevron-forward" size={18} color={brand.gold} />
       </Pressable>
 
       <Button title="Sign out" variant="secondary" onPress={onSignOut} />

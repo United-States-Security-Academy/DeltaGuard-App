@@ -88,7 +88,7 @@ async function IncidentsContent({
   const [incidents, sites, officers] = await Promise.all([
     query,
     supabase.from('sites').select('id, name').order('name'),
-    supabase.from('profiles').select('id, full_name').order('full_name'),
+    supabase.from('profiles').select('id, full_name').neq('role', 'client').order('full_name'),
   ]);
   if (incidents.error) return <ErrorText>{loadFailed('incidents', incidents.error)}</ErrorText>;
   const rows = incidents.data;

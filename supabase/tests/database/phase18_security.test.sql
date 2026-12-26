@@ -102,7 +102,7 @@ select is(
 select is(
   (select string_agg(tablename || '.' || policyname, ', ') from pg_policies
     where schemaname = 'public' and cmd = 'SELECT'
-      and coalesce(qual, '') !~ '(is_active_user|is_staff|can_manage_welfare_check|can_see_sos|lesson_visible_to_me|is_conversation_member|supervises_|false)'),
+      and coalesce(qual, '') !~ '(is_active_user|is_staff|can_manage_welfare_check|can_see_sos|lesson_visible_to_me|is_conversation_member|supervises_|staff_sees_|false)'),
   null,
   'every read policy in public requires an active user'
 );
@@ -194,14 +194,16 @@ select is(
 -- A SECURITY DEFINER function the API can call must check the caller is an
 -- active user (directly or through a helper that does). Reviewed exceptions:
 -- auth_role / is_active_user ARE the checks; the others are only called from
--- policies that check the user, or start with assessment_gate().
+-- policies that check the user, or start with assessment_gate(). Client portal
+-- functions (phase 24b) check the caller with portal_require_client() /
+-- portal_client_id() instead: clients are never "active users".
 select is(
   (select string_agg(proname, ', ') from _functions
     where prosecdef and prorettype <> 'trigger'::regtype
       and has_function_privilege('authenticated', oid, 'execute')
-      and pg_get_functiondef(oid) !~ '(is_active_user|is_staff|can_manage_welfare_check|lesson_visible_to_me|can_see_sos|is_conversation_member|assessment_gate|form_template_visible_to_me|supervises_form_submission)\('
+      and pg_get_functiondef(oid) !~ '(is_active_user|is_staff|can_manage_welfare_check|lesson_visible_to_me|can_see_sos|is_conversation_member|assessment_gate|form_template_visible_to_me|supervises_form_submission|portal_require_client|portal_client_id)\('
       and proname not in ('auth_role', 'is_active_user', 'can_upload_form_submission_file', 'is_locked_date',
-                          'storage_upload_allowed')),
+                          'storage_upload_allowed', 'portal_client_id')),
   null,
   'every API-callable SECURITY DEFINER function checks the caller is an active user'
 );

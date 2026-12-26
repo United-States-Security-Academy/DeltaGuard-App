@@ -21,16 +21,22 @@ export async function signIn(_prev: ActionState, formData: FormData): Promise<Ac
     return { ok: false, message: 'Incorrect email or password.' };
   }
 
-  // Officers and inactive staff are not allowed in the console at all.
   const { data } = await supabase.auth.getClaims();
   const claims = data?.claims;
+
+  // Client logins use the separate client portal (apps/portal).
+  if (claims?.user_role === 'client') {
+    await supabase.auth.signOut({ scope: 'local' });
+    return { ok: false, message: 'Client accounts sign in to the Deltacon client portal.' };
+  }
+
+  // Officers and inactive staff are not allowed in the console at all.
   const isStaff = claims?.user_role === 'admin' || claims?.user_role === 'supervisor';
   if (!isStaff || claims?.employment_status !== 'active') {
     await supabase.auth.signOut({ scope: 'local' });
     return {
       ok: false,
-      message:
-        'This account does not have access to the admin console. Officers use the DeltaGuard mobile app.',
+      message: 'This account does not have access here. Officers use the DeltaGuard mobile app.',
     };
   }
 

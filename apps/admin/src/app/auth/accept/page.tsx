@@ -3,7 +3,7 @@ import { Suspense } from 'react';
 
 import { AuthCard } from '@/components/ui';
 
-// The invite email links here instead of straight to /auth/confirm, because:
+// The invite and password-reset emails link here instead of straight to /auth/confirm, because:
 //  - officers should finish in the mobile app, staff in the browser, and the
 //    token alone doesn't say which role the person has;
 //  - email security scanners "click" links. Showing a page first (rather than
@@ -36,10 +36,11 @@ async function AcceptInvite({ searchParams }: Pick<PageProps<'/auth/accept'>, 's
   const appLink = `${appBase}set-password?${query}`;
   const browserLink = `/auth/confirm?${query}`;
 
+  const reset = parsed.data.type === 'recovery';
   return (
-    <AuthCard title="Welcome to DeltaGuard">
+    <AuthCard title={reset ? 'Reset your password' : 'Welcome to DeltaGuard'}>
       <div className="flex flex-col gap-4 text-sm">
-        <p>Choose where to set your password.</p>
+        <p>Choose where to set your {reset ? 'new ' : ''}password.</p>
         <a
           href={appLink}
           className="rounded-lg bg-slate-900 px-3 py-3 text-center font-medium text-white dark:bg-white dark:text-slate-900"

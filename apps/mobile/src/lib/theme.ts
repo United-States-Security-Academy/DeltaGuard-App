@@ -15,8 +15,14 @@ export const brand = {
   white: '#FFFFFF',
 } as const;
 
-/** Tab bar height above the safe area; the SOS button floats just above it. */
-export const TAB_BAR_HEIGHT = 68;
+/** The floating tab bar pill's own height. */
+export const TAB_BAR_PILL_HEIGHT = 66;
+
+/**
+ * Space the tab bar takes above the safe area (the pill plus its margins); the
+ * SOS button floats just above it.
+ */
+export const TAB_BAR_HEIGHT = TAB_BAR_PILL_HEIGHT + 14;
 
 /** Muted white for secondary text and inactive icons. */
 export const mutedWhite = 'rgba(255, 255, 255, 0.6)';
@@ -24,13 +30,10 @@ export const mutedWhite = 'rgba(255, 255, 255, 0.6)';
 /** Header background: the same flat ink as the page, so they read as one surface. */
 export const headerInk = brand.ink;
 
-/** Lightest gold of the tab bar slab (the colour behind the screen's rounded corners). */
-export const slabGold = '#EBCF86';
-
 /**
  * Surface styles. Pages are flat ink, cards flat navy with a hairline border
  * and a soft shadow; gold is kept for actions, highlights and the tab bar.
- * Only the brand colours. These use React Native's CSS-style `boxShadow` /
+ * Only the brand colours (plus the red/green the app already uses for SOS and status). These use React Native's CSS-style `boxShadow` /
  * `backgroundImage` (new architecture): pass them in `style`.
  *
  * The page background (`backdrop`) is painted by the navigators (Tabs
@@ -58,12 +61,18 @@ export const fx = {
   },
   /** Focus ring for inputs. */
   focusGlow: { boxShadow: '0px 0px 0px 2px rgba(214,181,98,0.35)' },
-  /** Tab bar: the bright gold bottom slab. */
+  /** Tab bar: a floating navy pill with a hairline edge and a deep shadow. */
   tabBar: {
-    backgroundColor: brand.gold,
-    backgroundImage: [
-      'linear-gradient(100deg, rgba(255,255,255,0) 30%, rgba(255,255,255,0.22) 45%, rgba(255,255,255,0) 60%)',
-      `linear-gradient(180deg, ${slabGold} 0%, #D6B562 45%, #A8873B 100%)`,
-    ].join(', '),
+    backgroundColor: brand.navy,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.08)',
+    boxShadow: '0px 12px 28px rgba(0,0,0,0.55)',
+  },
+  /** The tab bar's active tab: an ink pill sunk into the bar, with a faint gold edge. */
+  tabBarActive: {
+    backgroundColor: brand.ink,
+    borderWidth: 1,
+    borderColor: 'rgba(214,181,98,0.22)',
+    boxShadow: '0px 2px 8px rgba(0,0,0,0.5)',
   },
 } as const;
