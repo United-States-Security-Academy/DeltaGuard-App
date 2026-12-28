@@ -53,8 +53,9 @@ export const checkClient = cache(async (): Promise<ClientCheck> => {
     return { ok: false, reason: 'not_allowed' };
   }
 
+  // A token that doesn't say when the person signed in is refused.
   const at = signedInAt(claims.amr);
-  if (at !== null && Date.now() / 1000 - at > SESSION_MAX_HOURS * 3600) {
+  if (at === null || Date.now() / 1000 - at > SESSION_MAX_HOURS * 3600) {
     return { ok: false, reason: 'expired' };
   }
 

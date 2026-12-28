@@ -48,6 +48,14 @@ const { proxy } = await import('@/proxy');
 beforeEach(() => signInAs('nobody'));
 
 const refused: [string, () => void, string][] = [
+  [
+    'a token without a sign-in time',
+    () => {
+      signInAs('client');
+      state.claims!.amr = undefined;
+    },
+    '/login?error=expired',
+  ],
   ['signed out', () => signInAs('nobody'), '/login?error=not_allowed'],
   ['an officer', () => signInAs('officer'), '/login?error=not_allowed'],
   ['a supervisor (even with MFA)', () => signInAs('supervisor'), '/login?error=not_allowed'],
