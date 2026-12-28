@@ -174,6 +174,13 @@ Security settings (phase 18; the functions refuse database calls until both secr
 - Shared secret for database → Edge Function calls: generate one random value (48+ characters) and
   store it twice: `supabase secrets set CRON_SECRET=...` and, in SQL,
   `select vault.create_secret('...', 'deltaguard_cron_secret');`.
+- **Password lockout** (security review H1): Authentication → Hooks → Password Verification Attempt →
+  Postgres function `public.hook_password_verification_attempt`. Needs the Supabase Team or Enterprise
+  plan. An account is locked for 15 minutes after 5 wrong passwords, whichever app or script tried them.
+  Without it, only the per-IP limit below protects passwords.
+- Every rate limit is in one place: `rate_limit_rule()` in
+  `supabase/migrations/20261228090000_sec_login_limit.sql` (change it with a new migration).
+- Auth settings in the dashboard: turn on "Secure password change" (security review M5).
 - Auth settings in the dashboard (config.toml is not pushed): minimum password length 10, password
   requirement "letters and digits", sign-in rate limit 20 per 5 minutes per IP. Consider CAPTCHA
   (Turnstile) on the console sign-in.

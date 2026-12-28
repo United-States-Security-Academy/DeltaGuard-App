@@ -16,6 +16,11 @@ export async function signIn(_prev: ActionState, formData: FormData): Promise<Ac
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithPassword(parsed.data);
   if (error) {
+    // This account is locked for 15 minutes after 5 wrong passwords, or this
+    // network made too many attempts.
+    if (error.status === 429) {
+      return { ok: false, message: 'Too many sign-in attempts. Wait 15 minutes and try again.' };
+    }
     // Same message for unknown email and wrong password.
     return { ok: false, message: 'Incorrect email or password.' };
   }
