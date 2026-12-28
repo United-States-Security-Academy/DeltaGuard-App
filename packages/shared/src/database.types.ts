@@ -1533,6 +1533,28 @@ export type Database = {
           },
         ]
       }
+      password_failures: {
+        Row: {
+          failed_count: number
+          first_failed_at: string
+          locked_until: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          failed_count: number
+          first_failed_at: string
+          locked_until?: string | null
+          user_id: string
+        }
+        Update: {
+          failed_count?: number
+          first_failed_at?: string
+          locked_until?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       pay_periods: {
         Row: {
           created_at: string
@@ -3658,6 +3680,10 @@ export type Database = {
         Returns: number
       }
       enforce_rate_limit: { Args: { p_action: string }; Returns: undefined }
+      enforce_user_rate_limit: {
+        Args: { p_action: string; p_user: string }
+        Returns: undefined
+      }
       expire_open_attempt: {
         Args: {
           p_assessment: Omit<
@@ -3761,6 +3787,11 @@ export type Database = {
         Returns: number
       }
       has_mfa: { Args: Record<PropertyKey, never>; Returns: boolean }
+      has_recent_mfa: { Args: Record<PropertyKey, never>; Returns: boolean }
+      hook_password_verification_attempt: {
+        Args: { event: Json }
+        Returns: Json
+      }
       is_active_user: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_conversation_folder_member: {
         Args: { p_folder: string }
@@ -4137,6 +4168,13 @@ export type Database = {
           p_window_seconds: number
         }
         Returns: undefined
+      }
+      rate_limit_rule: {
+        Args: { p_action: string }
+        Returns: {
+          max_hits: number
+          window_seconds: number
+        }[]
       }
       record_device_heartbeat: {
         Args: {
