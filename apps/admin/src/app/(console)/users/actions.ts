@@ -27,7 +27,9 @@ import { logFailure, publicMessage } from '@/lib/server-errors';
 const BAN_FOREVER = '876000h';
 
 export async function inviteUser(_prev: ActionState, formData: FormData): Promise<ActionState> {
-  await requireAdmin();
+  const me = await requireAdmin();
+  const reauth = reauthRequired(me, '/users');
+  if (reauth) return reauth;
 
   const parsed = inviteUserSchema.safeParse({
     full_name: formData.get('full_name'),

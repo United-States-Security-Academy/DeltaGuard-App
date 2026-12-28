@@ -111,7 +111,7 @@ const PRE_AUTH = new Set([
   'requestReset',
 ]);
 /** Need the authenticator code entered in the last few minutes. */
-const SENSITIVE = ['changeRole', 'setEmploymentStatus', 'resetDevice'];
+const SENSITIVE = ['inviteUser', 'changeRole', 'setEmploymentStatus', 'resetDevice'];
 
 type Action = (...args: unknown[]) => Promise<unknown>;
 const modules = import.meta.glob('../app/**/*actions.ts', { eager: true }) as Record<
@@ -214,13 +214,16 @@ describe('server actions', () => {
     expect((r.result as { reauthUrl?: string } | null)?.reauthUrl).toBeUndefined();
   });
 
-  it('setClientUserAccess asks for the authenticator code again when it is stale', async () => {
-    const fn = actions.find(([n]) => n === 'setClientUserAccess')![1];
-    signInAs('admin', { mfaMinutesAgo: 30 });
-    const r = await outcome(() => call(fn));
-    expect(r.result).toMatchObject({ ok: false, reauthUrl: '/reauth?next=%2Fclients' });
-    expect(state.calls).toEqual([]);
-  });
+  it.each(['setClientUserAccess', 'inviteClientUser'])(
+    '%s asks for the authenticator code again when it is stale',
+    async (name) => {
+      const fn = actions.find(([n]) => n === name)![1];
+      signInAs('admin', { mfaMinutesAgo: 30 });
+      const r = await outcome(() => call(fn));
+      expect(r.result).toMatchObject({ ok: false, reauthUrl: '/reauth?next=%2Fclients' });
+      expect(state.calls).toEqual([]);
+    },
+  );
 
   describe('pre-auth actions', () => {
     const get = (name: string) => actions.find(([n]) => n === name)![1];
@@ -298,6 +301,13 @@ describe('route handlers', () => {
     ['staff without MFA', () => signInAs('supervisor', { aal: 'aal1' })],
     ['a suspended admin', () => signInAs('admin', { liveStatus: 'suspended' })],
     ['a session older than 12 hours', () => signInAs('admin', { signedInHoursAgo: 13 })],
+    [
+      'a token without a sign-in time',
+      () => {
+        signInAs('admin');
+        state.claims!.amr = undefined;
+      },
+    ],
   ];
   for (const [who, setup] of [
     ...refused,
@@ -314,14 +324,17 @@ describe('route handlers', () => {
     );
   }
 
-  it('payroll export asks for the authenticator code again when it is stale', async () => {
-    const [, , handler] = routes.find(([f]) => f.includes('timesheets'))!;
-    signInAs('admin', { mfaMinutesAgo: 30 });
-    const res = await handler(request('timesheets/x/export', 'GET'), context());
-    expect(res.status).toBe(303);
-    expect(res.headers.get('location')).toContain('/reauth?next=');
-    expect(state.calls).toEqual([]);
-  });
+  it.each(['timesheets/', 'training/[id]/export', 'welfare/reports/export'])(
+    '%s export asks for the authenticator code again when it is stale',
+    async (route) => {
+      const [, , handler] = routes.find(([f]) => f.includes(route))!;
+      signInAs('admin', { mfaMinutesAgo: 30 });
+      const res = await handler(request(`${route}/x`, 'GET'), context());
+      expect(res.status).toBe(303);
+      expect(res.headers.get('location')).toContain('/reauth?next=');
+      expect(state.calls).toEqual([]);
+    },
+  );
 
   it('bulk ZIP download asks for the authenticator code again when it is stale', async () => {
     const [, , handler] = routes.find(([f]) => f.includes('zip'))!;

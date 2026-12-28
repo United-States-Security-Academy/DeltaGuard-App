@@ -2,7 +2,7 @@ import { recordIdSchema, toZoned } from '@deltaguard/shared';
 import { NextResponse } from 'next/server';
 
 import { auditFailed, exportBlocked, recordAudit } from '@/lib/audit';
-import { getStaffSession } from '@/lib/auth';
+import { getStaffSession, hasRecentMfa, reauthUrl } from '@/lib/auth';
 import { toCsv } from '@/lib/csv';
 import { createClient } from '@/lib/supabase/server';
 
@@ -11,8 +11,14 @@ import { getTimeZone } from '../../../schedule/data';
 import { RESULT_STATUS_LABELS, type ResultStatus } from '../../labels';
 
 /** GET /training/<lesson id>/export: the results table as CSV (RLS scopes supervisors). */
-export async function GET(_request: Request, { params }: RouteContext<'/training/[id]/export'>) {
-  if (!(await getStaffSession())) return new NextResponse('Not allowed', { status: 403 });
+export async function GET(request: Request, { params }: RouteContext<'/training/[id]/export'>) {
+  const session = await getStaffSession();
+  if (!session) return new NextResponse('Not allowed', { status: 403 });
+  // Personal data leaves the console: the authenticator code must be recent.
+  if (!hasRecentMfa(session)) {
+    const url = new URL(request.url);
+    return NextResponse.redirect(new URL(reauthUrl(url.pathname + url.search), url), 303);
+  }
   const id = recordIdSchema.safeParse(await params);
   if (!id.success) return new NextResponse('Not found', { status: 404 });
 

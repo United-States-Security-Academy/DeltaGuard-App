@@ -7,8 +7,9 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 
 import { auditFailed, exportBlocked, recordAudit } from '@/lib/audit';
-import { getStaffSession } from '@/lib/auth';
+import { getStaffSession, hasRecentMfa, reauthUrl } from '@/lib/auth';
 import { toCsv } from '@/lib/csv';
+import { caughtMessage } from '@/lib/server-errors';
 import { createClient } from '@/lib/supabase/server';
 
 import { getTimeZone } from '../../../schedule/data';
@@ -23,7 +24,13 @@ const kindSchema = z.enum(['summary', 'checks']).catch('summary');
  * their own sites only.
  */
 export async function GET(request: Request) {
-  if (!(await getStaffSession())) return new NextResponse('Not allowed', { status: 403 });
+  const session = await getStaffSession();
+  if (!session) return new NextResponse('Not allowed', { status: 403 });
+  // Personal data leaves the console: the authenticator code must be recent.
+  if (!hasRecentMfa(session)) {
+    const url = new URL(request.url);
+    return NextResponse.redirect(new URL(reauthUrl(url.pathname + url.search), url), 303);
+  }
   const params = Object.fromEntries(new URL(request.url).searchParams);
   const kind = kindSchema.parse(params.kind);
 
@@ -112,7 +119,7 @@ export async function GET(request: Request) {
       ];
     }
   } catch (e) {
-    return new NextResponse((e as Error).message, { status: 500 });
+    return new NextResponse(caughtMessage(e, 'the report'), { status: 500 });
   }
 
   const audited = await recordAudit(

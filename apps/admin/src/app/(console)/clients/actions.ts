@@ -96,7 +96,11 @@ const BAN_FOREVER = '876000h';
  * makes it a client login for this client only.
  */
 export async function inviteClientUser(_prev: ActionState, fd: FormData): Promise<ActionState> {
-  await requireAdmin();
+  const me = await requireAdmin();
+  const clientId = z.uuid().safeParse(fd.get('client_id'));
+  const reauth = reauthRequired(me, clientId.success ? `/clients/${clientId.data}` : '/clients');
+  if (reauth) return reauth;
+
   const parsed = inviteClientUserSchema.safeParse({
     client_id: fd.get('client_id'),
     full_name: fd.get('full_name'),
