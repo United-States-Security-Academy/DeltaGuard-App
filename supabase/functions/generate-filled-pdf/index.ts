@@ -80,7 +80,11 @@ class HttpError extends Error {
   }
 }
 
-const json = (body: unknown, status = 200) => Response.json(body, { status });
+const json = (body: unknown, status = 200) =>
+  Response.json(body, {
+    status,
+    headers: status === 429 ? { 'Retry-After': '3600' } : undefined,
+  });
 
 // ---------------------------------------------------------------------------
 // Caller
@@ -102,6 +106,20 @@ async function caller(request: Request): Promise<{ userId: string; token: string
     .maybeSingle();
   if (profile?.employment_status !== 'active') throw new HttpError(403, 'Not allowed');
   return { userId: claims.sub, token };
+}
+
+/** Building a PDF is heavy work: limited per officer (rate_limit_rule in the database). */
+async function countAgainstLimit(userId: string): Promise<void> {
+  const { error } = await admin.rpc('enforce_user_rate_limit', {
+    p_user: userId,
+    p_action: 'form_pdf',
+  });
+  if (!error) return;
+  if (error.code === 'DG429') {
+    throw new HttpError(429, 'Too many forms sent. It will be sent again later');
+  }
+  // A broken counter must not stop officers from sending forms.
+  console.error('generate-filled-pdf: rate limit check failed', error.code);
 }
 
 // ---------------------------------------------------------------------------
@@ -555,6 +573,7 @@ Deno.serve(async (request) => {
     const { userId, token } = await caller(request);
     const parsed = requestSchema.safeParse(await request.json().catch(() => null));
     if (!parsed.success) throw new HttpError(400, 'submission_id is required');
+    await countAgainstLimit(userId);
     const submission = await submit(parsed.data.submission_id, userId, token);
     return json({ submission });
   } catch (err) {

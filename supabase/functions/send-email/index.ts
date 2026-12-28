@@ -32,6 +32,7 @@ const HOOK_SECRET = (Deno.env.get('SEND_EMAIL_HOOK_SECRET') ?? '').replace(/^v1,
 const ADMIN_CONSOLE_URL = Deno.env.get('ADMIN_CONSOLE_URL')?.replace(/\/+$/, '');
 const PORTAL_URL = Deno.env.get('PORTAL_URL')?.replace(/\/+$/, '');
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!.replace(/\/+$/, '');
+const SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
 
 type HookPayload = {
   user: {
@@ -126,6 +127,33 @@ function missingUrl(user: HookPayload['user'], type: 'invite' | 'recovery'): str
 function isBlocked(user: HookPayload['user']): boolean {
   const status = user.app_metadata?.employment_status;
   return status === 'suspended' || status === 'terminated';
+}
+
+/**
+ * At most 5 reset emails an hour per account (rate_limit_rule in the database).
+ * Every reset passes through here, whichever app or script asked for it. If the
+ * counter can't be reached the email is sent: people must be able to get back in.
+ */
+async function tooManyResets(userId: string): Promise<boolean> {
+  try {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/enforce_user_rate_limit`, {
+      method: 'POST',
+      headers: {
+        apikey: SERVICE_ROLE_KEY,
+        Authorization: `Bearer ${SERVICE_ROLE_KEY}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ p_user: userId, p_action: 'password_reset' }),
+      signal: AbortSignal.timeout(2000),
+    });
+    if (res.ok) return false;
+    const { code } = (await res.json()) as { code?: string };
+    if (code === 'DG429') return true;
+    console.error('send-email: rate limit check failed', code ?? res.status);
+  } catch (e) {
+    console.error('send-email: rate limit check failed', (e as Error).name);
+  }
+  return false;
 }
 
 /** Supabase's own verify endpoint, for email types the app has no page for. */
@@ -331,6 +359,15 @@ Deno.serve(async (req) => {
   const parsed = hookPayloadSchema.safeParse(verified);
   if (!parsed.success) return hookError(400, 'Unexpected hook payload');
   const payload = parsed.data as HookPayload;
+
+  if (
+    payload.email_data.email_action_type === 'recovery' &&
+    (await tooManyResets(payload.user.id))
+  ) {
+    // Answers OK like any other request: "Forgot password?" never tells
+    // whether an account exists.
+    return Response.json({});
+  }
 
   const emails = buildEmails(payload);
   if (typeof emails === 'string') {

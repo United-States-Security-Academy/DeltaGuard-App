@@ -38,7 +38,9 @@ create function pg_temp.login_as(uid uuid) returns void language sql security de
     'request.jwt.claims',
     (public.custom_access_token_hook(jsonb_build_object(
       'user_id', uid,
-      'claims', jsonb_build_object('sub', uid, 'role', 'authenticated', 'aal', 'aal2')
+      'claims', jsonb_build_object('sub', uid, 'role', 'authenticated', 'aal', 'aal2',
+        -- The authenticator code was just entered (needed for role and phone changes).
+        'amr', jsonb_build_array(jsonb_build_object('method', 'totp', 'timestamp', extract(epoch from now())::bigint)))
     )) -> 'claims')::text,
     true
   );
@@ -291,20 +293,20 @@ select throws_ok(
 
 select lives_ok(
   $$ do $d$ begin
-       for i in 1..59 loop
+       for i in 1..19 loop
          insert into storage.objects (bucket_id, name, owner_id)
          values ('incident-photos', '00000000-0000-0000-0000-0000000018a1/x/photo-' || i || '.jpg',
                  '00000000-0000-0000-0000-0000000018a1');
        end loop;
      end $d$ $$,
-  '60 uploads in 10 minutes are allowed'
+  '20 uploads in an hour are allowed'
 );
 
 select throws_ok(
   $$ insert into storage.objects (bucket_id, name, owner_id)
-     values ('incident-photos', '00000000-0000-0000-0000-0000000018a1/x/photo-61.jpg', '00000000-0000-0000-0000-0000000018a1') $$,
-  '42501', null,
-  'the 61st upload in 10 minutes is refused (rate limit)'
+     values ('incident-photos', '00000000-0000-0000-0000-0000000018a1/x/photo-21.jpg', '00000000-0000-0000-0000-0000000018a1') $$,
+  'DG429', null,
+  'the 21st upload in an hour is refused (rate limit)'
 );
 
 -- ---------------------------------------------------------------------------
