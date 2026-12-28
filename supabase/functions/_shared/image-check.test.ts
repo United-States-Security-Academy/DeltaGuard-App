@@ -211,7 +211,33 @@ test('PDFs: active content can’t hide behind a fake or real "stream"', async (
     await ok('a.pdf', body(`6 0 obj\n<< /Length 60 >>\nstream\n${js}\nendstream\nendobj`)),
     false,
   );
-  // Ordinary page content is fine.
+  // The same tricks with unbalanced brackets, comments and a misleading header line.
+  for (const objects of [
+    '5 0 obj\n<< /A ((>> stream\n)% ) /S /JavaScript /JS (x) /B (endstream) >>',
+    '5 0 obj\n<< /A [ >> >> stream\n] /S /JavaScript /JS (x) % endstream\n>>',
+    '% 5 0 obj << /A (\n<<>> stream\n) /S /JavaScript /JS (x) /B (endstream) >>',
+    '5 0 obj\n<< % stream\n%(\n/S /JavaScript /JS (x)\n%)\n% endstream\n>>',
+    // An object that starts inside one stream and ends inside the next.
+    '6 0 obj\n<<>>\nstream\n5 0 obj << /A (\nendstream\n7 0 obj\n<<>>\nstream\n) /S /JavaScript >>\nendstream',
+    // A trailer or an object stream inside a stream.
+    '6 0 obj\n<<>>\nstream\ntrailer << /Encrypt 9 0 R >>\nendstream\nendobj',
+    '6 0 obj\n<<>>\nstream\n7 0 obj << /Type /ObjStm /Filter /FlateDecode >> stream\nxx\nendstream\nendobj',
+  ]) {
+    assert.equal(await ok('a.pdf', body(objects)), false, objects);
+  }
+  // Ordinary page content is fine, also when the text on the page looks like an action.
+  for (const content of [
+    'BT (/JavaScript) Tj ET',
+    'BT (Use /Launch, /EmbeddedFile or /XFA) Tj ET',
+    'BT [(/Java) -20 (Script /JavaScript)] TJ (an obj, \\(/GoToE\\)) Tj ET',
+    '\x00\xff/RichMedia\x80 binary (( /JavaScript',
+  ]) {
+    assert.equal(
+      await ok('a.pdf', body(`6 0 obj\n<< /Length 9 >>\nstream\n${content}\nendstream\nendobj`)),
+      true,
+      content,
+    );
+  }
   assert.equal(
     await ok('a.pdf', body('6 0 obj\n<< /Length 9 >>\nstream\nBT (JS) ET\nendstream\nendobj')),
     true,
