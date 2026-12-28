@@ -1,6 +1,7 @@
-// Password attempts that arrive at the same moment (H1). pgTAP has a single
+// Password attempts (H1) and other limited requests (M4) that arrive at the same
+// moment. pgTAP has a single
 // connection, so it can't overlap calls: this starts a real, temporary Postgres
-// on this computer and runs the actual migrations for the hook in it.
+// on this computer and runs the actual migrations for the limits in it.
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -10,7 +11,7 @@ import EmbeddedPostgres from 'embedded-postgres';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 const MIGRATIONS = path.resolve(__dirname, '../../../../supabase/migrations');
-/** What the hook's migrations need from Supabase and earlier migrations. */
+/** What these migrations need from Supabase and earlier migrations. */
 const SETUP = `
   create role anon; create role authenticated; create role service_role;
   create role supabase_auth_admin;
@@ -57,17 +58,27 @@ async function attempt(c: Client, user: string, valid: boolean): Promise<string>
   return (rows[0] as { answer: string }).answer;
 }
 
+/** One use of a limited action: 'ok', or the error code of the refusal. */
+async function use(c: Client, user: string, action: string): Promise<string> {
+  try {
+    await c.query('select public.rate_limit_hit($1, $2, null, null)', [user, action]);
+    return 'ok';
+  } catch (e) {
+    return (e as { code?: string }).code ?? 'unknown';
+  }
+}
+
 /**
  * Attempts that really overlap: the first one is held open (not saved yet)
  * until all the others are running, then each is saved as it finishes.
  */
-async function overlap(user: string, attempts: boolean[]): Promise<string[]> {
-  const [first, ...others] = await Promise.all(attempts.map(() => connect()));
+async function overlap(calls: ((c: Client) => Promise<string>)[]): Promise<string[]> {
+  const [first, ...others] = await Promise.all(calls.map(() => connect()));
   await first!.query('begin');
-  const answers = [await attempt(first!, user, attempts[0]!)];
+  const answers = [await calls[0]!(first!)];
   const pending = others.map(async (c, i) => {
     await c.query('begin');
-    const answer = await attempt(c, user, attempts[i + 1]!);
+    const answer = await calls[i + 1]!(c);
     await c.query('commit');
     return answer;
   });
@@ -105,7 +116,7 @@ beforeAll(async () => {
   const db = await connect();
   await db.query(SETUP);
   for (const file of readdirSync(MIGRATIONS).sort()) {
-    if (/_sec_login_limit/.test(file)) {
+    if (/_sec_(login|rate)_limit/.test(file)) {
       await db.query(readFileSync(path.join(MIGRATIONS, file), 'utf8'));
     }
   }
@@ -125,7 +136,7 @@ describe('password lockout with overlapping attempts', () => {
 
   it('refuses the 6th of 6 wrong passwords on an account with no failures yet', async () => {
     const user = await newUser('00000000-0000-4000-8000-000000000001');
-    const answers = await overlap(user, Array(6).fill(false));
+    const answers = await overlap(Array(6).fill((c: Client) => attempt(c, user, false)));
     expect(answers).toEqual(['429', ...Array(5).fill('continue')]);
     // The lock is still there, for the right password too.
     expect(await attempt(clients[0]!, user, true)).toBe('429');
@@ -133,7 +144,7 @@ describe('password lockout with overlapping attempts', () => {
 
   it('answers a burst of 20 with 5 tries only', async () => {
     const user = await newUser('00000000-0000-4000-8000-000000000002');
-    const answers = await overlap(user, Array(20).fill(false));
+    const answers = await overlap(Array(20).fill((c: Client) => attempt(c, user, false)));
     expect(answers.filter((a) => a === 'continue')).toHaveLength(5);
     expect(await attempt(clients[0]!, user, false)).toBe('429');
   }, 30_000);
@@ -153,5 +164,19 @@ describe('password lockout with overlapping attempts', () => {
         .rowCount,
     ).toBe(1);
     await holder.query('rollback');
+  }, 30_000);
+});
+
+describe('rate limits with overlapping requests', () => {
+  it('lets 20 of 25 AI photo requests through', async () => {
+    const user = '00000000-0000-4000-8000-000000000005';
+    const answers = await overlap(Array(25).fill((c: Client) => use(c, user, 'photo_analysis')));
+    expect(answers.filter((a) => a === 'ok')).toHaveLength(20);
+    expect(answers.filter((a) => a === 'DG429')).toHaveLength(5);
+    // Used up for this person only.
+    expect(await use(clients[0]!, user, 'photo_analysis')).toBe('DG429');
+    expect(await use(clients[0]!, '00000000-0000-4000-8000-000000000006', 'photo_analysis')).toBe(
+      'ok',
+    );
   }, 30_000);
 });
