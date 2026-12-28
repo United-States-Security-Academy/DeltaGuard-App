@@ -39,6 +39,7 @@ const APP_CODES = new Set([
   'DG011',
   'DG012',
   'DG020', // phone failed the integrity check, block mode (phase 20)
+  'DG030', // authenticator code needed again (security review M3)
   'DG429', // rate limited (phase 18)
 ]);
 

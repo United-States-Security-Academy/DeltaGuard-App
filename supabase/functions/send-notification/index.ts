@@ -17,7 +17,7 @@
 //   { "user_ids": ["…"], "type": "…", "title": "…", "body": "…",
 //     "data": { … }, "dedupe_key": "…" }
 //     Create the inbox rows (notify_users) and push them. Only for the
-//     service role key or a signed-in admin/supervisor.
+//     service role key.
 //
 // Invalid tokens: a ticket or receipt saying DeviceNotRegistered (the app was
 // uninstalled, or the token was replaced) clears that device's push_token.
@@ -304,33 +304,14 @@ async function checkReceipts() {
 }
 
 // ---------------------------------------------------------------------------
-// Direct sends need the service role or a signed-in admin/supervisor with MFA
+// Direct sends: our own server code only (service role key). They can carry any
+// type and text, including SOS and security alerts, so no signed-in user may
+// make them, staff included.
 // ---------------------------------------------------------------------------
 
-async function mayCreate(request: Request): Promise<boolean> {
+function mayCreate(request: Request): boolean {
   const token = request.headers.get('Authorization')?.replace(/^Bearer\s+/i, '');
-  if (!token) return false;
-  if (token === SERVICE_ROLE_KEY) return true;
-  const { data, error } = await db.auth.getClaims(token);
-  const claims = data?.claims as Record<string, unknown> | undefined;
-  if (
-    error ||
-    claims?.employment_status !== 'active' ||
-    (claims?.user_role !== 'admin' && claims?.user_role !== 'supervisor') ||
-    // Staff powers need MFA (phase 22), same rule as auth_role() in the database.
-    claims?.aal !== 'aal2' ||
-    typeof claims.sub !== 'string'
-  ) {
-    return false;
-  }
-  // The token can be up to an hour old: the live profile must still say active
-  // with the same role (a suspended or demoted user is refused at once).
-  const { data: profile } = await db
-    .from('profiles')
-    .select('role, employment_status')
-    .eq('id', claims.sub)
-    .maybeSingle();
-  return profile?.employment_status === 'active' && profile.role === claims.user_role;
+  return Boolean(SERVICE_ROLE_KEY) && token === SERVICE_ROLE_KEY;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -373,7 +354,7 @@ Deno.serve(async (request) => {
 
     const send = sendSchema.safeParse(body);
     if (send.success) {
-      if (!(await mayCreate(request))) return json({ error: 'Not allowed' }, 403);
+      if (!mayCreate(request)) return json({ error: 'Not allowed' }, 403);
       const input = send.data;
       // Creating the rows also asks for delivery (pg_net -> this function);
       // deliver now too, so the caller gets the result.

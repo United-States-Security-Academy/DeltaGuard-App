@@ -338,7 +338,7 @@ select is(
 );
 
 -- ---------------------------------------------------------------------------
--- Rate limit: 30 an hour per officer
+-- Rate limit: 20 a day per officer
 -- ---------------------------------------------------------------------------
 
 set local role postgres;
@@ -346,14 +346,14 @@ set local role service_role;
 
 select lives_ok(
   $$ select public.photo_analysis_rate_limit('00000000-0000-0000-0000-0000000021b1')
-       from generate_series(1, 30) $$,
-  '30 analyses in an hour are allowed'
+       from generate_series(1, 20) $$,
+  '20 analyses in a day are allowed'
 );
 
 select throws_ok(
   $$ select public.photo_analysis_rate_limit('00000000-0000-0000-0000-0000000021b1') $$,
   'DG429', 'Too many requests. Wait a few minutes and try again',
-  'the 31st analysis in the hour is refused'
+  'the 21st analysis in the day is refused'
 );
 
 select * from finish();

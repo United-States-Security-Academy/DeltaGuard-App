@@ -191,6 +191,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const signIn = useCallback(
     async (email: string, password: string) => {
       const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+      // Locked for 15 minutes after 5 wrong passwords (or too many tries on this network).
+      if (error?.status === 429) {
+        return 'Too many sign-in attempts. Wait 15 minutes and try again.';
+      }
       if (error || !data.user) return 'Incorrect email or password.';
       // They just proved who they are with a password: no biometric prompt.
       // The app guide opens once they're in (components/app-guide.tsx).

@@ -60,9 +60,9 @@ export const checkStaff = cache(async (): Promise<StaffCheck> => {
   if (MFA_REQUIRED && claims.aal !== 'aal2') return { ok: false, reason: 'not_allowed' };
 
   // Absolute session lifetime, from the first sign-in factor (refreshing the
-  // token doesn't extend it).
+  // token doesn't extend it). A token that doesn't say when is refused.
   const signedInAt = amrTime(claims.amr);
-  if (signedInAt !== null && Date.now() / 1000 - signedInAt > SESSION_MAX_HOURS * 3600) {
+  if (signedInAt === null || Date.now() / 1000 - signedInAt > SESSION_MAX_HOURS * 3600) {
     return { ok: false, reason: 'expired' };
   }
 

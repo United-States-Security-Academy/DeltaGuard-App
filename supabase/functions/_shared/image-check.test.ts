@@ -191,6 +191,59 @@ test('PDFs with JavaScript, launch actions or embedded files are refused', async
   assert.equal(await ok('a.pdf', pdf('/OpenAction [2 0 R /Fit]')), true);
 });
 
+test('PDFs: active content can’t hide behind a fake or real "stream"', async () => {
+  const body = (objects: string) =>
+    ascii(
+      `%PDF-1.7\n1 0 obj\n<< /Type /Catalog /OpenAction 5 0 R >>\nendobj\n${objects}\ntrailer << /Root 1 0 R >>\n%%EOF\n`,
+    );
+  const js = '5 0 obj\n<< /S /JavaScript /JS (x) >>\nendobj';
+  // The word "stream" in a comment or a string isn't a stream.
+  assert.equal(await ok('a.pdf', body(`% stream\n${js}\n% endstream`)), false);
+  assert.equal(
+    await ok(
+      'a.pdf',
+      body('5 0 obj\n<< /A (>> stream\n) /S /J#61vaScript /JS (x) /B (endstream) >>'),
+    ),
+    false,
+  );
+  // A whole object inside a real, uncompressed stream.
+  assert.equal(
+    await ok('a.pdf', body(`6 0 obj\n<< /Length 60 >>\nstream\n${js}\nendstream\nendobj`)),
+    false,
+  );
+  // The same tricks with unbalanced brackets, comments and a misleading header line.
+  for (const objects of [
+    '5 0 obj\n<< /A ((>> stream\n)% ) /S /JavaScript /JS (x) /B (endstream) >>',
+    '5 0 obj\n<< /A [ >> >> stream\n] /S /JavaScript /JS (x) % endstream\n>>',
+    '% 5 0 obj << /A (\n<<>> stream\n) /S /JavaScript /JS (x) /B (endstream) >>',
+    '5 0 obj\n<< % stream\n%(\n/S /JavaScript /JS (x)\n%)\n% endstream\n>>',
+    // An object that starts inside one stream and ends inside the next.
+    '6 0 obj\n<<>>\nstream\n5 0 obj << /A (\nendstream\n7 0 obj\n<<>>\nstream\n) /S /JavaScript >>\nendstream',
+    // A trailer or an object stream inside a stream.
+    '6 0 obj\n<<>>\nstream\ntrailer << /Encrypt 9 0 R >>\nendstream\nendobj',
+    '6 0 obj\n<<>>\nstream\n7 0 obj << /Type /ObjStm /Filter /FlateDecode >> stream\nxx\nendstream\nendobj',
+  ]) {
+    assert.equal(await ok('a.pdf', body(objects)), false, objects);
+  }
+  // Ordinary page content is fine, also when the text on the page looks like an action.
+  for (const content of [
+    'BT (/JavaScript) Tj ET',
+    'BT (Use /Launch, /EmbeddedFile or /XFA) Tj ET',
+    'BT [(/Java) -20 (Script /JavaScript)] TJ (an obj, \\(/GoToE\\)) Tj ET',
+    '\x00\xff/RichMedia\x80 binary (( /JavaScript',
+  ]) {
+    assert.equal(
+      await ok('a.pdf', body(`6 0 obj\n<< /Length 9 >>\nstream\n${content}\nendstream\nendobj`)),
+      true,
+      content,
+    );
+  }
+  assert.equal(
+    await ok('a.pdf', body('6 0 obj\n<< /Length 9 >>\nstream\nBT (JS) ET\nendstream\nendobj')),
+    true,
+  );
+});
+
 test('sanitizeImage rebuilds images without metadata, and they still pass', async () => {
   const tagged = jpegWithSegment(0xfe, 'Taken at gate 3');
   assert.ok(has(jpeg, 'Exif') && has(tagged, 'Taken at gate 3'));

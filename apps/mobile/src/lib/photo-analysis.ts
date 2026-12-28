@@ -82,11 +82,10 @@ export function valuesFromSuggestion(s: PhotoAiSuggestion): PhotoAiValues {
 // ---------------------------------------------------------------------------
 
 type AnalyzeResult =
-  | { ok: true; suggestion: PhotoAiSuggestion }
-  | { ok: false; transient: boolean; message: string };
+  { ok: true; suggestion: PhotoAiSuggestion } | { ok: false; transient: boolean; message: string };
 
 const MESSAGES: Partial<Record<PhotoAiErrorCode, string>> = {
-  rate_limited: 'Too many photos analysed this hour. It will try again later.',
+  rate_limited: 'Today’s limit for photo analysis is used up. You can still send the report.',
   not_configured: 'Photo analysis isn’t available yet.',
   bad_ai_response: 'The AI couldn’t describe this photo.',
   too_large: 'This photo is too large to analyse.',
@@ -228,7 +227,9 @@ function patchPhoto(
     current
       ? {
           ...current,
-          photos: current.photos.map((p) => (p.id === photoId && p.ai ? { ...p, ai: fn(p.ai) } : p)),
+          photos: current.photos.map((p) =>
+            p.id === photoId && p.ai ? { ...p, ai: fn(p.ai) } : p,
+          ),
         }
       : null,
   );

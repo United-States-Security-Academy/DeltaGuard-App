@@ -20,7 +20,8 @@
 // content anywhere: JavaScript, launch actions, embedded / attached files,
 // rich media, XFA or data import. Object streams (compressed dictionaries, a
 // common hiding place) are inflated and checked too, and escaped names
-// (/J#61vaScript) are decoded first.
+// (/J#61vaScript) are decoded first. Text on a page, such as (/JavaScript) Tj,
+// is not active content and is allowed.
 
 export type FileKind = 'jpeg' | 'png' | 'pdf';
 export type CheckResult = { ok: true; kind: FileKind } | { ok: false; reason: string };
@@ -316,6 +317,95 @@ async function inflate(bytes: Uint8Array, limit: number): Promise<Uint8Array | n
   }
 }
 
+const PDF_SPACE = /[\0\t\n\f\r ]/;
+const PDF_REGULAR = /[^\0\t\n\f\r ()<>[\]{}/%]/;
+
+/**
+ * Reads the one object that starts at `pos` (just after its "obj" header) the
+ * way a PDF reader does, and returns the names in it, skipping strings and
+ * comments. `next` is where the token after the object starts. Brackets must
+ * match exactly; when they don't, it reads on, so more is checked, never less.
+ */
+function readPdfObject(text: string, pos: number, maxSteps: number) {
+  const open: string[] = [];
+  let names = '';
+  let i = pos;
+  let done = false;
+  const limit = Math.min(text.length, pos + maxSteps);
+  while (i < limit) {
+    const c = text[i]!;
+    if (PDF_SPACE.test(c)) {
+      i++;
+      continue;
+    }
+    if (c === '%') {
+      while (i < limit && text[i] !== '\n' && text[i] !== '\r') i++;
+      continue;
+    }
+    if (done) break;
+
+    if (c === '(') {
+      let depth = 0;
+      do {
+        if (text[i] === '\\') i++;
+        else if (text[i] === '(') depth++;
+        else if (text[i] === ')') depth--;
+        i++;
+      } while (i < limit && depth > 0);
+    } else if (text.startsWith('<<', i)) {
+      open.push('<<');
+      i += 2;
+    } else if (text.startsWith('>>', i)) {
+      if (open[open.length - 1] === '<<') open.pop();
+      i += 2;
+    } else if (c === '<') {
+      while (i < limit && text[i] !== '>') i++;
+      i++;
+    } else if (c === '[') {
+      open.push('[');
+      i++;
+    } else if (c === ']') {
+      if (open[open.length - 1] === '[') open.pop();
+      i++;
+    } else {
+      const start = i++;
+      while (i < limit && PDF_REGULAR.test(text[i]!)) i++;
+      if (c === '/') names += `${text.slice(start, i)} `;
+    }
+    done = open.length === 0;
+  }
+  return { names: decodeNames(names), next: i, steps: i - pos };
+}
+
+/**
+ * Checks every object in the file, wherever it is. A reader can be sent to any
+ * byte that has an object header (or a trailer), including inside stream data,
+ * and the word "stream" in a comment or a string must not hide the rest of an
+ * object. `checkedObjStms`: the "stream" positions of the object streams whose
+ * contents were already inflated and checked.
+ */
+function checkPdfObjects(text: string, checkedObjStms: Set<number>): CheckResult {
+  // Reading overlapping objects again and again can't stall the server.
+  let steps = 10 * text.length;
+  const header = /(end)?obj|trailer/g;
+  let m: RegExpExecArray | null;
+  while ((m = header.exec(text)) !== null) {
+    if (m[1]) continue; // endobj
+    const object = readPdfObject(text, m.index + m[0].length, steps);
+    steps -= object.steps;
+    if (steps <= 0) return { ok: false, reason: 'PDF: too complex to check' };
+    const found = object.names.match(ACTIVE_PDF_NAMES);
+    if (found) return { ok: false, reason: `PDF: contains ${found[1]}` };
+    if (/\/Encrypt(?![A-Za-z0-9])/.test(object.names)) {
+      return { ok: false, reason: 'PDF: encrypted' };
+    }
+    if (/\/ObjStm(?![A-Za-z0-9])/.test(object.names) && !checkedObjStms.has(object.next)) {
+      return { ok: false, reason: 'PDF: object stream that can’t be checked' };
+    }
+  }
+  return { ok: true, kind: 'pdf' };
+}
+
 async function checkPdf(b: Uint8Array): Promise<CheckResult> {
   const text = latin1(b);
   if (!text.startsWith('%PDF-')) return { ok: false, reason: 'not a PDF' };
@@ -327,15 +417,16 @@ async function checkPdf(b: Uint8Array): Promise<CheckResult> {
   let outside = '';
   let from = 0;
   let budget = MAX_INFLATED_BYTES;
+  const checkedObjStms = new Set<number>();
   const streamStart = /\bstream(\r\n|\n|\r)/g;
   let m: RegExpExecArray | null;
   while ((m = streamStart.exec(text)) !== null) {
     const start = m.index + m[0].length;
     const end = text.indexOf('endstream', start);
     if (end < 0) return { ok: false, reason: 'PDF: unterminated stream' };
-    const head = decodeNames(text.slice(Math.max(from, text.lastIndexOf('obj', m.index)), m.index));
+    const head = decodeNames(text.slice(from, m.index));
     outside += text.slice(from, m.index);
-    if (/\/Type\s*\/ObjStm/.test(head)) {
+    if (/\/ObjStm(?![A-Za-z0-9])/.test(head)) {
       if (!/\/FlateDecode/.test(head) || /\/DecodeParms/.test(head)) {
         return { ok: false, reason: 'PDF: object stream that can’t be checked' };
       }
@@ -348,6 +439,7 @@ async function checkPdf(b: Uint8Array): Promise<CheckResult> {
       budget -= inflated.length;
       const found = decodeNames(latin1(inflated)).match(ACTIVE_PDF_NAMES);
       if (found) return { ok: false, reason: `PDF: contains ${found[1]}` };
+      checkedObjStms.add(m.index);
     }
     from = end + 'endstream'.length;
     streamStart.lastIndex = from;
@@ -356,7 +448,7 @@ async function checkPdf(b: Uint8Array): Promise<CheckResult> {
   if (/\/Encrypt\b/.test(outside)) return { ok: false, reason: 'PDF: encrypted' };
   const found = outside.match(ACTIVE_PDF_NAMES);
   if (found) return { ok: false, reason: `PDF: contains ${found[1]}` };
-  return { ok: true, kind: 'pdf' };
+  return checkPdfObjects(text, checkedObjStms);
 }
 
 // ---------------------------------------------------------------------------
