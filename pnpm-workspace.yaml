@@ -11,6 +11,13 @@ nodeLinker: hoisted
 allowBuilds:
   supabase: true # downloads the Supabase CLI binary
   '@sentry/cli': true # downloads sentry-cli (uploads source maps during EAS builds)
+  # Temporary Postgres for the admin tests (password-lockout.test.ts). Its script
+  # only recreates links between its own files.
+  '@embedded-postgres/windows-x64': true
+  '@embedded-postgres/linux-x64': true
+  '@embedded-postgres/linux-arm64': true
+  '@embedded-postgres/darwin-arm64': true
+  '@embedded-postgres/darwin-x64': true
   sharp: false
   unrs-resolver: false
   esbuild: false # via vitest (admin tests); its binary comes from @esbuild/<platform>

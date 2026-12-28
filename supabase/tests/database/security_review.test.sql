@@ -13,7 +13,7 @@ select set_config(
   true
 );
 
-select plan(43);
+select plan(45);
 
 -- ---------------------------------------------------------------------------
 -- Fixtures
@@ -100,6 +100,21 @@ select is(
 select is(
   pg_temp.try_password('00000000-0000-0000-0000-0000005effff', false), 'continue',
   'a failure inside the hook (unknown user) never blocks Auth'
+);
+
+select is(
+  public.hook_password_verification_attempt('{"user_id": "not-a-uuid", "valid": false}') ->> 'decision',
+  'continue', '...and neither does an event it can''t read'
+);
+-- Calls that really overlap: apps/admin/src/__tests__/password-lockout.test.ts.
+select ok(
+  exists (
+    select 1 from pg_locks l,
+           hashtextextended('password_failures:00000000-0000-0000-0000-0000005ec0a1', 0) k
+     where l.locktype = 'advisory' and l.pid = pg_backend_pid() and l.granted
+       and l.classid::bigint = (k >> 32) & 4294967295 and l.objid::bigint = k & 4294967295
+  ),
+  'attempts on one account wait for each other (advisory lock until the transaction ends)'
 );
 
 -- ---------------------------------------------------------------------------
