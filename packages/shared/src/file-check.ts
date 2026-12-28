@@ -266,6 +266,14 @@ function checkPng(b: Uint8Array): CheckResult {
 /** PDF names that run code, open other files or carry hidden ones. */
 const ACTIVE_PDF_NAMES =
   /\/(JavaScript|JS|Launch|EmbeddedFiles?|RichMedia|ImportData|GoToE|XFA)(?![A-Za-z0-9])/;
+/**
+ * Looked for inside stream data too. A reader can be pointed at an object
+ * hidden there, or disagree with us about where a stream starts (the word
+ * "stream" in a comment or a string). Only names too long to turn up by chance
+ * in compressed data; script always needs /JavaScript or /Rendition.
+ */
+const ACTIVE_NAMES_IN_STREAMS =
+  /\/(JavaScript|Rendition|Launch|EmbeddedFiles?|RichMedia|ImportData|GoToE|XFA|Encrypt)(?![A-Za-z0-9])/;
 /** Most inflated bytes looked at, in total (a zip bomb stops here). */
 const MAX_INFLATED_BYTES = 64 * 1024 * 1024;
 
@@ -333,9 +341,11 @@ async function checkPdf(b: Uint8Array): Promise<CheckResult> {
     const start = m.index + m[0].length;
     const end = text.indexOf('endstream', start);
     if (end < 0) return { ok: false, reason: 'PDF: unterminated stream' };
-    const head = decodeNames(text.slice(Math.max(from, text.lastIndexOf('obj', m.index)), m.index));
+    const head = decodeNames(text.slice(from, m.index));
     outside += text.slice(from, m.index);
-    if (/\/Type\s*\/ObjStm/.test(head)) {
+    const hidden = decodeNames(text.slice(start, end)).match(ACTIVE_NAMES_IN_STREAMS);
+    if (hidden) return { ok: false, reason: `PDF: contains ${hidden[1]}` };
+    if (/\/ObjStm(?![A-Za-z0-9])/.test(head)) {
       if (!/\/FlateDecode/.test(head) || /\/DecodeParms/.test(head)) {
         return { ok: false, reason: 'PDF: object stream that can’t be checked' };
       }

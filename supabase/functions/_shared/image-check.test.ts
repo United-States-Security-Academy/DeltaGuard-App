@@ -191,6 +191,33 @@ test('PDFs with JavaScript, launch actions or embedded files are refused', async
   assert.equal(await ok('a.pdf', pdf('/OpenAction [2 0 R /Fit]')), true);
 });
 
+test('PDFs: active content can’t hide behind a fake or real "stream"', async () => {
+  const body = (objects: string) =>
+    ascii(
+      `%PDF-1.7\n1 0 obj\n<< /Type /Catalog /OpenAction 5 0 R >>\nendobj\n${objects}\ntrailer << /Root 1 0 R >>\n%%EOF\n`,
+    );
+  const js = '5 0 obj\n<< /S /JavaScript /JS (x) >>\nendobj';
+  // The word "stream" in a comment or a string isn't a stream.
+  assert.equal(await ok('a.pdf', body(`% stream\n${js}\n% endstream`)), false);
+  assert.equal(
+    await ok(
+      'a.pdf',
+      body('5 0 obj\n<< /A (>> stream\n) /S /J#61vaScript /JS (x) /B (endstream) >>'),
+    ),
+    false,
+  );
+  // A whole object inside a real, uncompressed stream.
+  assert.equal(
+    await ok('a.pdf', body(`6 0 obj\n<< /Length 60 >>\nstream\n${js}\nendstream\nendobj`)),
+    false,
+  );
+  // Ordinary page content is fine.
+  assert.equal(
+    await ok('a.pdf', body('6 0 obj\n<< /Length 9 >>\nstream\nBT (JS) ET\nendstream\nendobj')),
+    true,
+  );
+});
+
 test('sanitizeImage rebuilds images without metadata, and they still pass', async () => {
   const tagged = jpegWithSegment(0xfe, 'Taken at gate 3');
   assert.ok(has(jpeg, 'Exif') && has(tagged, 'Taken at gate 3'));
