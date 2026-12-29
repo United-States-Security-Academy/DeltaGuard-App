@@ -18,6 +18,9 @@ select set_config(
 
 select plan(31);
 
+-- The privacy switches are off by default (phase 26).
+update public.settings set location_enabled = true, ai_enabled = true;
+
 insert into auth.users (id, email, raw_app_meta_data, raw_user_meta_data) values
   ('00000000-0000-0000-0000-0000000020a1', 'p20.o@test.local', '{"role":"officer","employment_status":"active"}', '{"full_name":"P20 Officer"}'),
   ('00000000-0000-0000-0000-0000000020e1', 'p20.s1@test.local', '{"role":"supervisor","employment_status":"active"}', '{"full_name":"P20 Sup One"}'),

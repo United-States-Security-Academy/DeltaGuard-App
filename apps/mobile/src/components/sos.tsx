@@ -1,4 +1,4 @@
-import { EMERGENCY_NUMBER, SOS_HOLD_MS } from '@deltaguard/shared';
+import { EMERGENCY_NOTICE, EMERGENCY_NUMBER, SOS_HOLD_MS } from '@deltaguard/shared';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { usePathname } from 'expo-router';
 import { useEffect, useState } from 'react';
@@ -211,8 +211,9 @@ export function SosCountdown() {
           {countdown ?? ''}
         </Text>
         <Text className="text-center text-base text-white/90">
-          Your supervisors will be alerted with your location.
+          Your supervisors will be alerted.
         </Text>
+        <Text className="text-center text-lg font-bold text-white">{EMERGENCY_NOTICE}</Text>
         <Pressable
           onPress={cancelCountdown}
           accessibilityRole="button"
@@ -307,17 +308,19 @@ export function SosScreen() {
   }
 
   const locationText =
-    location === 'denied'
-      ? 'Location is off for DeltaGuard. Tell them where you are.'
-      : location === 'unavailable' && !lastFix
-        ? 'Couldn’t get your location. Tell them where you are.'
-        : lastFix
-          ? `Location ${alert ? 'shared' : 'found'}${
-              lastFix.accuracyM ? ` (within ${Math.round(lastFix.accuracyM)} m)` : ''
-            } · ${new Date(lastFix.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}${
-              alert && !closed ? ' · updates every 30 s while the app is open' : ''
-            }`
-          : 'Getting your location…';
+    location === 'off'
+      ? 'Your location is not shared. Tell them where you are.'
+      : location === 'denied'
+        ? 'Location is off for DeltaGuard. Tell them where you are.'
+        : location === 'unavailable' && !lastFix
+          ? 'Couldn’t get your location. Tell them where you are.'
+          : lastFix
+            ? `Location ${alert ? 'shared' : 'found'}${
+                lastFix.accuracyM ? ` (within ${Math.round(lastFix.accuracyM)} m)` : ''
+              } · ${new Date(lastFix.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}${
+                alert && !closed ? ' · updates every 30 s while the app is open' : ''
+              }`
+            : 'Getting your location…';
 
   return (
     <Modal
@@ -369,6 +372,7 @@ export function SosScreen() {
 
           {!closed ? (
             <View className="gap-3">
+              <Text className="text-center text-base font-bold text-white">{EMERGENCY_NOTICE}</Text>
               <BigButton
                 tone="white"
                 icon="call"
@@ -390,7 +394,7 @@ export function SosScreen() {
                   tone="navy"
                   icon="chatbubble-ellipses"
                   label="Text supervisor"
-                  sublabel="Opens your messages app with your location"
+                  sublabel="Opens your messages app"
                   onPress={sos.textSupervisor}
                 />
               ) : null}

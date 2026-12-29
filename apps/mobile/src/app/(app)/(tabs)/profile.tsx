@@ -23,18 +23,15 @@ import {
   SectionTitle,
   Title,
 } from '@/components/ui';
+import { LegalLinks } from '@/components/legal-links';
+import { confirmSignOut } from '@/lib/confirm-sign-out';
 import { getOrCreateDeviceId } from '@/lib/device';
 import { openGuide } from '@/lib/guide';
 import { openLicenceScan, useMyDetails, useMyQualifications } from '@/lib/queries';
 import { sendSentryTestError } from '@/lib/sentry';
 import { useSession } from '@/lib/session';
-import { countUnsent } from '@/lib/wipe';
 import { brand, fx } from '@/lib/theme';
 
-/**
- * Signing out deletes everything kept on the phone, including anything not
- * yet sent: say so first when there is something.
- */
 function confirmTestError() {
   Alert.alert('Send a test error report?', 'Used to check that crash reports arrive.', [
     { text: 'Cancel', style: 'cancel' },
@@ -46,24 +43,6 @@ function confirmTestError() {
         ),
     },
   ]);
-}
-
-async function confirmSignOut(userId: string, signOut: () => void) {
-  const unsent = await countUnsent(userId).catch(() => 0);
-  Alert.alert(
-    'Sign out?',
-    unsent > 0
-      ? `${unsent} item${unsent === 1 ? ' has' : 's have'} not been sent yet (no connection). Signing out deletes ${unsent === 1 ? 'it' : 'them'} from this phone. Sign out only if you are sure.`
-      : 'Your drafts and downloaded files are removed from this phone.',
-    [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: unsent > 0 ? 'Delete and sign out' : 'Sign out',
-        style: 'destructive',
-        onPress: signOut,
-      },
-    ],
-  );
 }
 
 export default function ProfileScreen() {
@@ -204,6 +183,9 @@ function Profile({
         </View>
         <Ionicons name="chevron-forward" size={18} color={brand.gold} />
       </Pressable>
+
+      <SectionTitle>Privacy and terms</SectionTitle>
+      <LegalLinks />
 
       <Button title="Sign out" variant="secondary" onPress={onSignOut} />
     </ScrollView>

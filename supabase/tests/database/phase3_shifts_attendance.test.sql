@@ -18,6 +18,9 @@ select set_config(
 
 select plan(50);
 
+-- The privacy switches are off by default (phase 26).
+update public.settings set location_enabled = true, ai_enabled = true;
+
 -- ---------------------------------------------------------------------------
 -- Fixtures (as postgres)
 -- Site S is at 6.5, 3.4 with a 150 m radius. Officers A, B, C and the

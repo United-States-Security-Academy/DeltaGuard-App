@@ -10,7 +10,7 @@ import { z } from 'zod';
 // This file is also imported by the Edge Function (Deno): it must import
 // nothing but zod.
 
-export const PHOTO_AI_LABEL = 'AI suggestion — please check before submitting.';
+export const PHOTO_AI_LABEL = 'AI-generated. May be wrong. A person must review it.';
 
 /** What the endpoint accepts. The phone always sends its 1600 px JPEG. */
 export const PHOTO_AI_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
@@ -118,7 +118,11 @@ export const photoAiSuggestionSchema = z.strictObject({
     .string()
     .transform((s) => cut(oneLine(s), PHOTO_DETAIL_LIMITS.caption))
     .pipe(z.string().min(1)),
-  plate_numbers: textList(PHOTO_DETAIL_LIMITS.plates, PHOTO_DETAIL_LIMITS.plateLength, normalizePlate),
+  plate_numbers: textList(
+    PHOTO_DETAIL_LIMITS.plates,
+    PHOTO_DETAIL_LIMITS.plateLength,
+    normalizePlate,
+  ),
   visible_text: textList(PHOTO_DETAIL_LIMITS.texts, PHOTO_DETAIL_LIMITS.textLength, oneLine),
   damage: z
     .string()
@@ -159,6 +163,8 @@ export const PHOTO_AI_ERROR_CODES = [
   'too_large',
   'rate_limited',
   'not_configured',
+  /** Switched off by an admin, or the officer hasn't agreed to the privacy notice (DG040). */
+  'turned_off',
   'ai_failed',
   'bad_ai_response',
 ] as const;
@@ -169,19 +175,18 @@ export type PhotoAiErrorCode = (typeof PHOTO_AI_ERROR_CODES)[number];
 // ---------------------------------------------------------------------------
 
 /** One entry of submit_incident's p_photo_details. Only for photos the AI looked at. */
-export const photoDetailsSchema = z
-  .strictObject({
-    path: z.string().min(1).max(300),
-    caption: z.string().trim().min(1).max(PHOTO_DETAIL_LIMITS.caption).nullable(),
-    plate_numbers: z
-      .array(z.string().trim().min(1).max(PHOTO_DETAIL_LIMITS.plateLength))
-      .max(PHOTO_DETAIL_LIMITS.plates),
-    visible_text: z
-      .array(z.string().trim().min(1).max(PHOTO_DETAIL_LIMITS.textLength))
-      .max(PHOTO_DETAIL_LIMITS.texts),
-    damage: z.string().trim().min(1).max(PHOTO_DETAIL_LIMITS.damage).nullable(),
-    people_count: z.number().int().min(0).max(PHOTO_DETAIL_LIMITS.people).nullable(),
-    ai_assisted: z.literal(true),
-    ai_edited: z.boolean(),
-  });
+export const photoDetailsSchema = z.strictObject({
+  path: z.string().min(1).max(300),
+  caption: z.string().trim().min(1).max(PHOTO_DETAIL_LIMITS.caption).nullable(),
+  plate_numbers: z
+    .array(z.string().trim().min(1).max(PHOTO_DETAIL_LIMITS.plateLength))
+    .max(PHOTO_DETAIL_LIMITS.plates),
+  visible_text: z
+    .array(z.string().trim().min(1).max(PHOTO_DETAIL_LIMITS.textLength))
+    .max(PHOTO_DETAIL_LIMITS.texts),
+  damage: z.string().trim().min(1).max(PHOTO_DETAIL_LIMITS.damage).nullable(),
+  people_count: z.number().int().min(0).max(PHOTO_DETAIL_LIMITS.people).nullable(),
+  ai_assisted: z.literal(true),
+  ai_edited: z.boolean(),
+});
 export type PhotoDetails = z.infer<typeof photoDetailsSchema>;

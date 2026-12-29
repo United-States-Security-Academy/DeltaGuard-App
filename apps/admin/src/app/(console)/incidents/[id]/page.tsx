@@ -3,6 +3,7 @@ import {
   INCIDENT_PHOTOS_BUCKET,
   INCIDENT_STATUS_LABELS,
   incidentCategoryLabel,
+  PHOTO_AI_LABEL,
   recordIdSchema,
   SIGNED_URL_MAX_SECONDS,
 } from '@deltaguard/shared';
@@ -214,6 +215,7 @@ function PhotoDetails({ details }: { details: PhotoRow }) {
           ? 'AI-assisted · edited by officer'
           : 'AI-assisted · confirmed by officer'}
       </span>
+      <p className="text-xs text-muted">{PHOTO_AI_LABEL}</p>
       {details.caption ? <p className="leading-5">{details.caption}</p> : null}
       {rows.length ? (
         <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">

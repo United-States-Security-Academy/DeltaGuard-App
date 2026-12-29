@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useActionState } from 'react';
 
+import { LegalLinks } from '@/components/legal';
 import { PasswordField } from '@/components/password-field';
 import { AuthCard, Button, Field, FormMessage } from '@/components/ui';
 
@@ -44,6 +45,7 @@ export function LoginForm({ notice }: { notice?: string }) {
         </Link>
       </form>
       <p className="text-muted mt-5 text-center text-xs">Need access? Contact Deltacon Security.</p>
+      <LegalLinks className="mt-3 text-center" />
     </AuthCard>
   );
 }

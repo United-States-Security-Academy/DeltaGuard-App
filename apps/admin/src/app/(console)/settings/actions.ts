@@ -21,6 +21,10 @@ export async function updateSettings(_prev: ActionState, fd: FormData): Promise<
     early_clock_in_minutes: num(fd, 'early_clock_in_minutes'),
     low_accuracy_threshold_m: num(fd, 'low_accuracy_threshold_m'),
     integrity_enforcement: text(fd, 'integrity_enforcement') ?? 'monitor',
+    location_enabled: fd.get('location_enabled') === 'on',
+    ai_enabled: fd.get('ai_enabled') === 'on',
+    retention_enabled: fd.get('retention_enabled') === 'on',
+    retention_months: num(fd, 'retention_months'),
   });
   if (!parsed.success) return invalid(parsed.error);
 

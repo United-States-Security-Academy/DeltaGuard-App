@@ -22,6 +22,7 @@ import { AppState, Linking, Platform, Vibration } from 'react-native';
 
 import { checkLocationPermission, getClockFix, requestLocationPermission } from './location';
 import { looksOffline } from './network';
+import { storedSwitches } from './privacy-switches';
 import { secureStorage } from './secure-storage';
 import { supabase } from './supabase';
 
@@ -36,6 +37,8 @@ import { supabase } from './supabase';
 //       until the server has it (the id makes retries safe);
 //    4. no connection (or no answer within 10 s): the phone's SMS app opens
 //       with a prefilled SOS to the supervisor (numbers cached while online).
+//  Positions are used only when the company's location switch is on (phase 26),
+//  on or off duty.
 //  While the alert is open and the app is in the foreground, the position is
 //  sent every 30 s. Location is never collected in the background (CLAUDE.md).
 
@@ -69,7 +72,8 @@ type QueuedAction = {
 /** An SOS the server hasn't confirmed yet (kept on the phone until it has). */
 type Pending = { id: string; triggeredAt: string; fix: Fix | null; actions: QueuedAction[] };
 
-export type LocationState = 'locating' | 'found' | 'unavailable' | 'denied';
+/** 'off': the company's location switch is off. */
+export type LocationState = 'locating' | 'found' | 'unavailable' | 'denied' | 'off';
 
 type SosContextValue = {
   /** Counting down (seconds left), or null. */
@@ -389,6 +393,13 @@ export function SosProvider({
 
     if (await looksOffline()) setOffline(true);
 
+    // The SOS never waits for or depends on a position.
+    if (!(await storedSwitches()).location) {
+      setLocation('off');
+      void sendPending();
+      return;
+    }
+
     let permission = await checkLocationPermission();
     if (permission === 'ask') {
       permission = (await requestLocationPermission()) === 'granted' ? 'granted' : 'blocked';
@@ -484,6 +495,7 @@ export function SosProvider({
     let busy = false;
     const send = async () => {
       if (busy || AppState.currentState !== 'active') return;
+      if (!(await storedSwitches()).location) return;
       if ((await checkLocationPermission()) !== 'granted') return;
       busy = true;
       try {

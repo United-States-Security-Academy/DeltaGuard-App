@@ -184,8 +184,8 @@ export type Database = {
           flags: string[]
           id: string
           is_mock_location: boolean
-          latitude: number
-          longitude: number
+          latitude: number | null
+          longitude: number | null
           officer_id: string
           recorded_at: string
           shift_id: string
@@ -201,8 +201,8 @@ export type Database = {
           flags?: string[]
           id?: string
           is_mock_location?: boolean
-          latitude: number
-          longitude: number
+          latitude?: number | null
+          longitude?: number | null
           officer_id: string
           recorded_at?: string
           shift_id: string
@@ -217,8 +217,8 @@ export type Database = {
           flags?: string[]
           id?: string
           is_mock_location?: boolean
-          latitude?: number
-          longitude?: number
+          latitude?: number | null
+          longitude?: number | null
           officer_id?: string
           recorded_at?: string
           shift_id?: string
@@ -2052,32 +2052,44 @@ export type Database = {
       }
       settings: {
         Row: {
+          ai_enabled: boolean
           early_clock_in_minutes: number
           id: boolean
           integrity_enforcement: string
           late_grace_minutes: number
+          location_enabled: boolean
           low_accuracy_threshold_m: number
+          retention_enabled: boolean
+          retention_months: number
           time_zone: string
           updated_at: string
           welfare_policy_id: string | null
         }
         ComputedFields: never
         Insert: {
+          ai_enabled?: boolean
           early_clock_in_minutes?: number
           id?: boolean
           integrity_enforcement?: string
           late_grace_minutes?: number
+          location_enabled?: boolean
           low_accuracy_threshold_m?: number
+          retention_enabled?: boolean
+          retention_months?: number
           time_zone?: string
           updated_at?: string
           welfare_policy_id?: string | null
         }
         Update: {
+          ai_enabled?: boolean
           early_clock_in_minutes?: number
           id?: boolean
           integrity_enforcement?: string
           late_grace_minutes?: number
+          location_enabled?: boolean
           low_accuracy_threshold_m?: number
+          retention_enabled?: boolean
+          retention_months?: number
           time_zone?: string
           updated_at?: string
           welfare_policy_id?: string | null
@@ -2754,6 +2766,28 @@ export type Database = {
           owner_id?: string | null
           reason?: string | null
           status?: string
+        }
+        Relationships: []
+      }
+      user_consents: {
+        Row: {
+          agreed_at: string
+          recorded_at: string
+          user_id: string
+          version: string
+        }
+        ComputedFields: never
+        Insert: {
+          agreed_at: string
+          recorded_at?: string
+          user_id: string
+          version: string
+        }
+        Update: {
+          agreed_at?: string
+          recorded_at?: string
+          user_id?: string
+          version?: string
         }
         Relationships: []
       }
@@ -4175,6 +4209,10 @@ export type Database = {
           max_hits: number
           window_seconds: number
         }[]
+      }
+      record_consent: {
+        Args: { p_agreed_at?: string; p_version: string }
+        Returns: undefined
       }
       record_device_heartbeat: {
         Args: {

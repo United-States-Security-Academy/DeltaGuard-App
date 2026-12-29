@@ -3,11 +3,15 @@ import { View } from 'react-native';
 
 import type { UserRole } from '@deltaguard/shared';
 
+import { ConsentScreen } from '@/components/consent-screen';
 import { AppGuide } from '@/components/app-guide';
 import { stackScreenOptions } from '@/components/header';
 import { SosButton, SosCountdown, SosScreen } from '@/components/sos';
+import { Loading } from '@/components/ui';
 import { WelfarePrompt } from '@/components/welfare-prompt';
 import { ClockProvider } from '@/lib/clock';
+import { confirmSignOut } from '@/lib/confirm-sign-out';
+import { useConsent } from '@/lib/consent';
 import { FormSyncProvider } from '@/lib/form-sync';
 import { useDeviceIntegrity } from '@/lib/integrity';
 import { IncidentSyncProvider } from '@/lib/incident-sync';
@@ -25,12 +29,29 @@ export default function AppLayout() {
   // The root layout only renders this group when signed in.
   if (state.status !== 'ready') return null;
   return (
-    <SignedInApp
+    <ConsentGate
+      key={state.profile.id}
       userId={state.profile.id}
       fullName={state.profile.fullName}
       role={state.profile.role}
     />
   );
+}
+
+/** The app starts only once the person agreed to the current privacy notice. */
+function ConsentGate(props: { userId: string; fullName: string | null; role: UserRole }) {
+  const { signOut } = useSession();
+  const { state, agree } = useConsent(props.userId);
+  if (state === 'checking') return <Loading />;
+  if (state === 'needed') {
+    return (
+      <ConsentScreen
+        onAgree={agree}
+        onSignOut={() => void confirmSignOut(props.userId, () => void signOut())}
+      />
+    );
+  }
+  return <SignedInApp {...props} />;
 }
 
 function SignedInApp({

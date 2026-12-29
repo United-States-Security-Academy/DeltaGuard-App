@@ -1,4 +1,4 @@
-import { SOS_STATUS_LABELS } from '@deltaguard/shared';
+import { EMERGENCY_NOTICE, SOS_STATUS_LABELS } from '@deltaguard/shared';
 import Link from 'next/link';
 import { Suspense } from 'react';
 
@@ -20,6 +20,7 @@ export default function SosListPage() {
           Escalation contacts →
         </Link>
       </div>
+      <p className="text-sm font-medium">{EMERGENCY_NOTICE}</p>
       <Suspense fallback={<p className="text-muted">Loading alerts…</p>}>
         <SosList />
       </Suspense>

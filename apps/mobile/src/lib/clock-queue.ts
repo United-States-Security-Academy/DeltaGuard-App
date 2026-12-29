@@ -31,8 +31,14 @@ export async function sendClockEvent(input: ClockEventInput): Promise<SendResult
   try {
     const { data, error, status } = await supabase
       // The type generator marks every function argument non-null, but
-      // clock_event accepts a null accuracy (and flags it low_accuracy).
-      .rpc('clock_event', { ...input, p_accuracy_m: input.p_accuracy_m as number })
+      // clock_event accepts a null accuracy (and flags it low_accuracy), and no
+      // position at all when the company's location switch is off.
+      .rpc('clock_event', {
+        ...input,
+        p_latitude: input.p_latitude as number,
+        p_longitude: input.p_longitude as number,
+        p_accuracy_m: input.p_accuracy_m as number,
+      })
       .abortSignal(controller.signal);
     if (!error) return { kind: 'ok', event: data };
     // status 0: the request never got an answer (no network, DNS, timeout).

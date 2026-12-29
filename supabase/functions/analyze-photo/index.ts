@@ -7,8 +7,8 @@
 //     live profile (same check as generate-filled-pdf). Anything else: 401/403.
 //  2. The photo: one of the three types (declared AND recognised from its
 //     first bytes), at most 5 MB.
-//  3. Rate limit: 30 analyses per officer per hour (photo_analysis_rate_limit,
-//     service role; SQLSTATE DG429 -> 429).
+//  3. The company's AI switch is on and the officer agreed to the privacy notice
+//     (DG040 -> 403), then the daily limit (DG429 -> 429): photo_analysis_rate_limit.
 //  4. Asks the vision model (AI_VISION_MODEL, default claude-haiku-5-5) for a
 //     JSON description; validates and cleans it with the shared Zod schema.
 //  5. Answers { ok: true, suggestion } or { ok: false, error, code }. Nothing is
@@ -169,6 +169,10 @@ async function readPhoto(request: Request): Promise<{ data: string; mediaType: P
 async function countAgainstLimit(officerId: string): Promise<void> {
   const { error } = await admin.rpc('photo_analysis_rate_limit', { p_officer: officerId });
   if (!error) return;
+  // Switched off by an admin, or this person hasn't agreed to the privacy notice (phase 26).
+  if (error.code === 'DG040') {
+    throw new HttpError(403, 'turned_off', 'AI photo analysis is turned off');
+  }
   if (error.code === 'DG429') {
     throw new HttpError(429, 'rate_limited', 'Too many photos analysed today. Try again tomorrow.');
   }

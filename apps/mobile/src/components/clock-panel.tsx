@@ -38,6 +38,7 @@ import {
   openAppSettings,
   requestLocationPermission,
 } from '@/lib/location';
+import { currentSwitches } from '@/lib/privacy-switches';
 import { checkPostOrders, isAcknowledged, postOrderKeys } from '@/lib/post-orders';
 import { type CompanySettings, type MyShift, shiftZone } from '@/lib/shifts';
 import { brand, fx } from '@/lib/theme';
@@ -136,6 +137,9 @@ export function ClockPanel({
   }
 
   async function withLocation(type: AttendanceType) {
+    // Location switched off by the company: clock in or out without it.
+    setStep({ kind: 'sending', type });
+    if (!(await currentSwitches()).location) return send(type, null);
     const permission = await checkLocationPermission();
     if (permission === 'granted') return locate(type);
     if (permission === 'ask') return setStep({ kind: 'explain', type });
@@ -184,9 +188,13 @@ export function ClockPanel({
       if (offSite) return setStep({ kind: 'problem', message: offSite });
     }
 
+    return send(type, result.fix);
+  }
+
+  async function send(type: AttendanceType, fix: Fix | null) {
     setStep({ kind: 'sending', type });
     const handoverNote = type === 'clock_out' ? noteRef.current.trim() : '';
-    const outcome = await submit(shift.id, type, result.fix, handoverNote || undefined);
+    const outcome = await submit(shift.id, type, fix, handoverNote || undefined);
 
     // The server has newer post orders than this phone checked: show them.
     if (outcome.kind === 'error' && outcome.code === POST_ORDERS_REQUIRED_CODE && shift.site) {
@@ -197,7 +205,7 @@ export function ClockPanel({
     }
 
     const message = toMessage(outcome, type);
-    if (result.fix.reducedAccuracy && outcome.kind !== 'error') {
+    if (fix?.reducedAccuracy && outcome.kind !== 'error') {
       message.lines.push(
         'Precise Location is off for DeltaGuard, so your position was approximate. Turn it on in Settings › DeltaGuard › Location.',
       );
@@ -284,7 +292,9 @@ export function ClockPanel({
                 ? 'Getting a GPS fix… This can take a few seconds, especially indoors.'
                 : step.kind === 'sending'
                   ? 'Sending…'
-                  : `Uses your location once, now, to confirm you’re at ${siteName}.`}
+                  : settings.locationEnabled
+                    ? `Uses your location once, now, to confirm you’re at ${siteName}.`
+                    : 'Your location is not used.'}
           </Text>
         </View>
       ) : null}
@@ -568,8 +578,8 @@ export function ClockQueueStatus({
                   : `${pending.length} clock events waiting to send`}
               </Text>
               <Text className="text-sm leading-5 text-white/75">
-                Saved on this phone with the time and place. It will be sent automatically when
-                you&apos;re back online, marked as delayed.
+                Saved on this phone with the time. It will be sent automatically when you&apos;re
+                back online, marked as delayed.
               </Text>
             </View>
           </View>
