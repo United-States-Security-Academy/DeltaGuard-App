@@ -1,4 +1,4 @@
-import { COMPANY_NAME } from '@deltaguard/shared';
+import { APP_NAME } from '@deltaguard/shared';
 import Image from 'next/image';
 import Link from 'next/link';
 import { Suspense } from 'react';
@@ -17,9 +17,7 @@ export default function PortalLayout({ children }: LayoutProps<'/'>) {
           <Image src="/logo.png" alt="" width={32} height={40} className="h-10 w-auto" priority />
         </Link>
         <div className="min-w-0 flex-1 leading-tight">
-          <p className="text-muted text-xs font-semibold tracking-wider uppercase">
-            {COMPANY_NAME}
-          </p>
+          <p className="text-muted text-xs font-semibold tracking-wider uppercase">{APP_NAME}</p>
           <Suspense fallback={<p className="h-6" />}>
             <ClientName />
           </Suspense>
@@ -36,7 +34,7 @@ export default function PortalLayout({ children }: LayoutProps<'/'>) {
       </header>
       <main className="flex flex-1 flex-col gap-5">{children}</main>
       <footer className="text-muted pb-2 text-center text-xs">
-        {COMPANY_NAME}. Questions about your service? Contact your Deltacon account manager.
+        {APP_NAME}. Questions about your service? Contact your Deltacon account manager.
         <LegalLinks className="mt-2" />
       </footer>
     </div>

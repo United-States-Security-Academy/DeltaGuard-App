@@ -1,4 +1,4 @@
-import { COMPANY_NAME } from '@deltaguard/shared';
+import { APP_NAME } from '@deltaguard/shared';
 import type { Metadata } from 'next';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -10,7 +10,7 @@ import { LegalLinks } from '@/components/legal';
 // here). Static: no session, no data. Always dark, in the Deltacon palette.
 // The preview card is a drawing of the portal, not real data.
 
-export const metadata: Metadata = { title: `${COMPANY_NAME} Client Portal` };
+export const metadata: Metadata = { title: `${APP_NAME} Client Portal` };
 
 export default function WelcomePage() {
   return (
@@ -21,7 +21,7 @@ export default function WelcomePage() {
         <Image src="/logo.png" alt="" width={32} height={40} className="h-10 w-auto" priority />
         <div className="leading-tight">
           <p className="text-[11px] font-semibold tracking-[0.25em] text-white/50 uppercase">
-            {COMPANY_NAME}
+            {APP_NAME}
           </p>
           <p className="text-sm font-semibold">Client portal</p>
         </div>
@@ -36,10 +36,6 @@ export default function WelcomePage() {
       {/* Hero */}
       <section className="relative mx-auto grid w-full max-w-6xl items-center gap-14 px-5 pt-10 pb-20 sm:px-8 lg:grid-cols-[1.05fr_1fr] lg:pt-16 lg:pb-28">
         <div className="flex flex-col items-start gap-7">
-          <p className="animate-rise border-gold/25 bg-gold/5 text-gold flex items-center gap-2.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold tracking-[0.2em] uppercase">
-            <LiveDot />
-            Live from your sites
-          </p>
           <h1 className="animate-rise text-4xl leading-[1.05] font-bold tracking-tight [animation-delay:80ms] sm:text-6xl">
             Your sites, protected.
             <span className="from-gold mt-1 block bg-gradient-to-r via-[#f1dc9f] to-[#b8923f] bg-clip-text text-transparent">
@@ -182,7 +178,7 @@ export default function WelcomePage() {
 
       <footer className="relative mx-auto flex w-full max-w-6xl flex-col items-center gap-2 px-5 pb-10 text-center text-xs text-white/35 sm:px-8">
         <Image src="/logo.png" alt="" width={20} height={25} className="h-6 w-auto opacity-60" />
-        <p>{COMPANY_NAME} · Client portal</p>
+        <p>{APP_NAME} · Client portal</p>
         <LegalLinks />
       </footer>
     </div>
@@ -221,7 +217,7 @@ function Preview() {
             Right now
           </p>
           <span className="flex items-center gap-1.5 rounded-full bg-emerald-400/10 px-2.5 py-1 text-xs font-semibold text-emerald-300">
-            <LiveDot tone="green" />
+            <LiveDot />
             On duty
           </span>
         </div>
@@ -328,12 +324,11 @@ function Step({ n, title, text }: { n: string; title: string; text: string }) {
   );
 }
 
-function LiveDot({ tone = 'gold' }: { tone?: 'gold' | 'green' }) {
-  const color = tone === 'gold' ? 'bg-gold' : 'bg-emerald-400';
+function LiveDot() {
   return (
     <span className="relative flex size-2">
-      <span className={`absolute inset-0 animate-ping rounded-full opacity-60 ${color}`} />
-      <span className={`relative size-2 rounded-full ${color}`} />
+      <span className="absolute inset-0 animate-ping rounded-full bg-emerald-400 opacity-60" />
+      <span className="relative size-2 rounded-full bg-emerald-400" />
     </span>
   );
 }

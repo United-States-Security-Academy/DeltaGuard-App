@@ -8,8 +8,8 @@ import './globals.css';
 const geistSans = Geist({ variable: '--font-geist-sans', subsets: ['latin'] });
 
 export const metadata: Metadata = {
-  title: `${COMPANY_NAME} Client Portal`,
-  description: `What is happening at your sites, from ${COMPANY_NAME} (${APP_NAME})`,
+  title: `${APP_NAME} Client Portal`,
+  description: `What is happening at your sites, from ${COMPANY_NAME}`,
   robots: { index: false, follow: false },
 };
 
