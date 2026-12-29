@@ -34,15 +34,13 @@ export function AiSuggestions({ photo, analyzing, editable, onChange, onRetry }:
   if (!ai) return null;
 
   if (ai.status === 'pending') {
+    // Nothing to announce while waiting: AI may be switched off by the company.
+    if (!analyzing && !ai.error) return null;
     return (
       <View className="flex-row items-center gap-2 px-1">
         {analyzing ? <ActivityIndicator size="small" color={brand.gold} /> : null}
         <Text className="flex-1 text-sm text-white/65">
-          {analyzing
-            ? 'Analyzing photo…'
-            : ai.error
-              ? `${ai.error} It will try again automatically.`
-              : 'Photo will be analysed when you are online.'}
+          {analyzing ? 'Analyzing photo…' : `${ai.error} It will try again automatically.`}
         </Text>
       </View>
     );
@@ -169,7 +167,9 @@ function fromDraft(
         return { ok: false, error: 'Plates: letters, numbers, spaces and hyphens only.' };
       }
       const r = lines(normalizePlate, PHOTO_DETAIL_LIMITS.plates, PHOTO_DETAIL_LIMITS.plateLength);
-      return 'error' in r ? { ok: false, error: r.error! } : { ok: true, values: { plate_numbers: r.items } };
+      return 'error' in r
+        ? { ok: false, error: r.error! }
+        : { ok: true, values: { plate_numbers: r.items } };
     }
     case 'visible_text': {
       const r = lines(
@@ -177,7 +177,9 @@ function fromDraft(
         PHOTO_DETAIL_LIMITS.texts,
         PHOTO_DETAIL_LIMITS.textLength,
       );
-      return 'error' in r ? { ok: false, error: r.error! } : { ok: true, values: { visible_text: r.items } };
+      return 'error' in r
+        ? { ok: false, error: r.error! }
+        : { ok: true, values: { visible_text: r.items } };
     }
   }
 }
@@ -301,7 +303,9 @@ function SmallButton({
         primary ? 'border-gold bg-gold' : 'border-white/15 bg-navy'
       }`}
     >
-      <Text className={`text-sm font-semibold ${primary ? 'text-ink' : 'text-white'}`}>{title}</Text>
+      <Text className={`text-sm font-semibold ${primary ? 'text-ink' : 'text-white'}`}>
+        {title}
+      </Text>
     </Pressable>
   );
 }

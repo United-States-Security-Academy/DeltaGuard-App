@@ -2,6 +2,7 @@
 
 import { useActionState, useEffect, useState } from 'react';
 
+import { LegalLinks } from '@/components/legal';
 import { Button, Field, FormMessage, Select } from '@/components/ui';
 
 import { updateSettings } from './actions';
@@ -12,6 +13,10 @@ type Settings = {
   early_clock_in_minutes: number;
   low_accuracy_threshold_m: number;
   integrity_enforcement: string;
+  location_enabled: boolean;
+  ai_enabled: boolean;
+  retention_enabled: boolean;
+  retention_months: number;
 };
 
 export type CountryOption = {
@@ -186,6 +191,46 @@ export function SettingsForm({
         </p>
       </section>
 
+      <section className="flex flex-col gap-4">
+        <div className="flex flex-col gap-1">
+          <h2 className="font-semibold">Privacy</h2>
+          <p className="max-w-2xl text-sm text-muted">
+            Everything here is off until you turn it on. Changes are recorded in the audit log.
+          </p>
+        </div>
+        <Switch
+          name="location_enabled"
+          label="Location"
+          defaultChecked={settings.location_enabled}
+          text="On: officers can clock in only at the site, and an SOS carries their position, on or off duty. Off: no location is saved, clock-ins aren’t checked against the site, and an SOS goes out without a position."
+        />
+        <Switch
+          name="ai_enabled"
+          label="AI photo suggestions"
+          defaultChecked={settings.ai_enabled}
+          text="On: incident photos of people who agreed to the privacy notice are sent to an AI service (Anthropic) for a suggested description. Off: no photo is sent."
+        />
+        <Switch
+          name="retention_enabled"
+          label="Delete old location data"
+          defaultChecked={settings.retention_enabled}
+          text="On: positions older than the months below are deleted every night and can’t be recovered. Reports, photos, timesheets and SOS records are kept. Off: nothing is deleted."
+        />
+        <div className="max-w-xs">
+          <Field
+            label="Keep location data for (months)"
+            name="retention_months"
+            type="number"
+            min={1}
+            max={120}
+            required
+            defaultValue={settings.retention_months}
+            error={errors?.retention_months}
+          />
+        </div>
+        <LegalLinks />
+      </section>
+
       <div className="flex flex-wrap items-center gap-3">
         <Button type="submit" disabled={pending}>
           {pending ? 'Saving…' : 'Save settings'}
@@ -193,5 +238,34 @@ export function SettingsForm({
         <FormMessage state={state} />
       </div>
     </form>
+  );
+}
+
+function Switch({
+  name,
+  label,
+  text,
+  defaultChecked,
+}: {
+  name: string;
+  label: string;
+  text: string;
+  defaultChecked: boolean;
+}) {
+  return (
+    <label className="flex max-w-2xl items-start gap-3 text-sm">
+      <input
+        // Remounted when the saved value changes, so it always shows what is stored.
+        key={String(defaultChecked)}
+        type="checkbox"
+        name={name}
+        defaultChecked={defaultChecked}
+        className="mt-1 size-4 shrink-0 accent-gold"
+      />
+      <span className="flex flex-col gap-0.5">
+        <span className="font-medium">{label}</span>
+        <span className="text-muted">{text}</span>
+      </span>
+    </label>
   );
 }

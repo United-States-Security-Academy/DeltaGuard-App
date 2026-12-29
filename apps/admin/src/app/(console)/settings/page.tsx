@@ -52,7 +52,7 @@ async function SettingsContent() {
   const { data, error } = await supabase
     .from('settings')
     .select(
-      'time_zone, late_grace_minutes, early_clock_in_minutes, low_accuracy_threshold_m, integrity_enforcement',
+      'time_zone, late_grace_minutes, early_clock_in_minutes, low_accuracy_threshold_m, integrity_enforcement, location_enabled, ai_enabled, retention_enabled, retention_months',
     )
     .maybeSingle();
 

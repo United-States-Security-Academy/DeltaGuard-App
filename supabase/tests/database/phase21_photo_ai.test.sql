@@ -16,6 +16,9 @@ select set_config(
 
 select plan(28);
 
+-- The privacy switches are off by default (phase 26).
+update public.settings set location_enabled = true, ai_enabled = true;
+
 -- ---------------------------------------------------------------------------
 -- Fixtures (as postgres)
 -- Site S: officers A and B assigned. Incidents: E1 ...21e001 (A, with details),
@@ -26,6 +29,9 @@ insert into auth.users (id, email, raw_app_meta_data, raw_user_meta_data) values
   ('00000000-0000-0000-0000-0000000021a1', 'p21.officer.a@test.local', '{"role":"officer","employment_status":"active"}', '{"full_name":"P21 Officer A"}'),
   ('00000000-0000-0000-0000-0000000021b1', 'p21.officer.b@test.local', '{"role":"officer","employment_status":"active"}', '{"full_name":"P21 Officer B"}'),
   ('00000000-0000-0000-0000-0000000021f1', 'p21.admin@test.local', '{"role":"admin","employment_status":"active"}', '{"full_name":"P21 Admin"}');
+
+insert into public.user_consents (user_id, version, agreed_at)
+  select id, '2026-12-30', now() from public.profiles where id::text like '%0000000021__';
 
 insert into public.clients (id, name) values ('00000000-0000-0000-0000-00000021c001', 'P21 Client');
 

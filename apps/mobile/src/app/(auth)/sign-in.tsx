@@ -7,6 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import logo from '@/assets/images/logo.png';
 import { FormScrollView } from '@/components/keyboard';
+import { LegalLinks } from '@/components/legal-links';
 import { BackButton, Button, Input, Notice, PasswordInput, Title } from '@/components/ui';
 import { fieldErrors } from '@/lib/form-errors';
 import { useSession } from '@/lib/session';
@@ -123,6 +124,8 @@ export default function SignInScreen() {
           Changed phones? Contact your supervisor or an administrator. This phone becomes your
           registered device the first time you sign in.
         </Text>
+
+        <LegalLinks />
       </FormScrollView>
     </SafeAreaView>
   );

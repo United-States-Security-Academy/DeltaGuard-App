@@ -128,6 +128,12 @@ export const settingsSchema = z.object({
   time_zone: z.string().refine(isValidTimeZone, 'Unknown time zone'),
   /** Phones that fail the integrity check: flag their actions, or refuse them (phase 20). */
   integrity_enforcement: z.enum(['monitor', 'block']),
+  /** Privacy switches (phase 26), all off by default. */
+  location_enabled: z.boolean(),
+  ai_enabled: z.boolean(),
+  retention_enabled: z.boolean(),
+  /** Location data older than this is deleted when retention is on. */
+  retention_months: z.number().int().min(1).max(120),
 });
 export type SettingsInput = z.infer<typeof settingsSchema>;
 
@@ -140,8 +146,9 @@ export type SettingsInput = z.infer<typeof settingsSchema>;
 export const clockEventSchema = z.object({
   p_shift_id: z.uuid(),
   p_type: attendanceTypeSchema,
-  p_latitude: z.number().min(-90).max(90),
-  p_longitude: z.number().min(-180).max(180),
+  /** Null when the company's location switch is off (phase 26). */
+  p_latitude: z.number().min(-90).max(90).nullable(),
+  p_longitude: z.number().min(-180).max(180).nullable(),
   p_accuracy_m: z.number().min(0).nullable(),
   p_is_mock_location: z.boolean(),
   p_device_id: z.string().min(1).max(200),

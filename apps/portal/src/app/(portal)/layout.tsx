@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { Suspense } from 'react';
 
 import { SignOutIcon } from '@/components/icons';
+import { LegalLinks } from '@/components/legal';
 import { requireClient } from '@/lib/auth';
 
 import { signOut } from '../actions';
@@ -36,6 +37,7 @@ export default function PortalLayout({ children }: LayoutProps<'/'>) {
       <main className="flex flex-1 flex-col gap-5">{children}</main>
       <footer className="text-muted pb-2 text-center text-xs">
         {COMPANY_NAME}. Questions about your service? Contact your Deltacon account manager.
+        <LegalLinks className="mt-2" />
       </footer>
     </div>
   );

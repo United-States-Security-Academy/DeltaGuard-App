@@ -27,6 +27,7 @@ export const AUDIT_ACTION_LABELS = {
   client_access_granted: 'Client portal access given',
   password_reset_requested: 'Password reset requested',
   password_changed: 'Password changed',
+  privacy_setting_changed: 'Privacy setting changed',
 } as const;
 
 export type AuditAction = keyof typeof AUDIT_ACTION_LABELS;

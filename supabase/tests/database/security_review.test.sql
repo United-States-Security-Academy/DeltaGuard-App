@@ -15,6 +15,9 @@ select set_config(
 
 select plan(45);
 
+-- The privacy switches are off by default (phase 26).
+update public.settings set location_enabled = true, ai_enabled = true;
+
 -- ---------------------------------------------------------------------------
 -- Fixtures
 -- ---------------------------------------------------------------------------

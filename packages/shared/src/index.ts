@@ -6,6 +6,7 @@ export * from './env';
 export * from './errors';
 export * from './file-check';
 export * from './geo';
+export * from './legal';
 export * from './markdown';
 export * from './schemas/admin';
 export * from './schemas/common';

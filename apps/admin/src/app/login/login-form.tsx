@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useActionState } from 'react';
 
+import { LegalLinks } from '@/components/legal';
 import { PasswordField } from '@/components/password-field';
 import { AuthCard, Button, Field, FormMessage } from '@/components/ui';
 
@@ -43,6 +44,7 @@ export function LoginForm({ notice }: { notice?: string }) {
           Forgot your password?
         </Link>
       </form>
+      <LegalLinks className="mt-5 text-center" />
     </AuthCard>
   );
 }

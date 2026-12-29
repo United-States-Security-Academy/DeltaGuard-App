@@ -260,14 +260,19 @@ describe('proxy', () => {
     expect(location(await visit('/incidents/x'))).toBe('/login');
   });
 
-  it.each(['/welcome', '/login', '/forgot-password', '/auth/accept', '/auth/confirm'])(
-    'signed out: %s is open',
-    async (path) => {
-      const res = await visit(path);
-      expect(res.status).toBe(200);
-      expect(res.headers.get('content-security-policy')).toContain("frame-ancestors 'none'");
-    },
-  );
+  it.each([
+    '/welcome',
+    '/login',
+    '/forgot-password',
+    '/auth/accept',
+    '/auth/confirm',
+    '/privacy',
+    '/terms',
+  ])('signed out: %s is open', async (path) => {
+    const res = await visit(path);
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-security-policy')).toContain("frame-ancestors 'none'");
+  });
 
   it.each(['officer', 'supervisor', 'admin'] as const)(
     'a signed-in %s is signed out',

@@ -13,9 +13,15 @@ import { supabaseEnv } from './lib/supabase/env';
 // route handlers check access themselves through src/lib/auth.ts.
 
 /** Reachable without signing in. */
-const PUBLIC_PATHS = ['/login', '/auth/accept', '/auth/confirm'];
+const PUBLIC_PATHS = ['/login', '/auth/accept', '/auth/confirm', '/privacy', '/terms'];
 /** Reachable by any signed-in user, including officers (setting a password from an invite). */
-const ANY_USER_PATHS = ['/auth/accept', '/auth/confirm', '/auth/set-password'];
+const ANY_USER_PATHS = [
+  '/auth/accept',
+  '/auth/confirm',
+  '/auth/set-password',
+  '/privacy',
+  '/terms',
+];
 const ADMIN_ONLY_PATHS = ['/users', '/sites/new', '/audit'];
 /** /login?error=... values that mean "sign this session out first". */
 const SIGN_OUT_ERRORS = new Set(['not_allowed', 'expired']);

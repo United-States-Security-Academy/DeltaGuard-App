@@ -4,6 +4,8 @@ import Image from 'next/image';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 
+import { LegalLinks } from '@/components/legal';
+
 // The portal's front door for signed-out visitors (src/proxy.ts sends "/"
 // here). Static: no session, no data. Always dark, in the Deltacon palette.
 // The preview card is a drawing of the portal, not real data.
@@ -181,6 +183,7 @@ export default function WelcomePage() {
       <footer className="relative mx-auto flex w-full max-w-6xl flex-col items-center gap-2 px-5 pb-10 text-center text-xs text-white/35 sm:px-8">
         <Image src="/logo.png" alt="" width={20} height={25} className="h-6 w-auto opacity-60" />
         <p>{COMPANY_NAME} · Client portal</p>
+        <LegalLinks />
       </footer>
     </div>
   );

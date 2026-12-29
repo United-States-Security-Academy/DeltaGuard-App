@@ -21,6 +21,7 @@ import type {
   PhotoAiValues,
 } from './incident-store';
 import { isOfflineState, looksOffline } from './network';
+import { storedSwitches } from './privacy-switches';
 import { supabase } from './supabase';
 import { readEncryptedBytes, toBase64 } from './vault';
 
@@ -86,6 +87,7 @@ type AnalyzeResult =
 
 const MESSAGES: Partial<Record<PhotoAiErrorCode, string>> = {
   rate_limited: 'Today’s limit for photo analysis is used up. You can still send the report.',
+  turned_off: 'AI photo suggestions are turned off.',
   not_configured: 'Photo analysis isn’t available yet.',
   bad_ai_response: 'The AI couldn’t describe this photo.',
   too_large: 'This photo is too large to analyse.',
@@ -256,6 +258,8 @@ export function usePhotoAnalysisRunner(userId: string, items: LocalIncident[], s
       }
       running.current = true;
       try {
+        // Switched off by the company: no photo leaves the phone for the AI.
+        if (!(await storedSwitches()).ai) return;
         if (await looksOffline()) return;
         const due = itemsRef.current
           .filter(editable)

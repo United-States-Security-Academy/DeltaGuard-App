@@ -2,6 +2,7 @@ import {
   INCIDENT_PHOTOS_BUCKET,
   type IncidentSeverity,
   incidentCategoryLabel,
+  PHOTO_AI_LABEL,
   recordIdSchema,
   SIGNED_URL_MAX_SECONDS,
 } from '@deltaguard/shared';
@@ -18,7 +19,7 @@ import { createClient } from '@/lib/supabase/server';
 import { fmtDateTime, fmtDay, fmtShiftTimes } from '@/lib/format';
 
 type Props = PageProps<'/incidents/[id]'>;
-type Photo = { path: string; caption: string | null };
+type Photo = { path: string; caption: string | null; ai_assisted?: boolean };
 
 export default function PortalIncidentPage({ params }: Props) {
   return (
@@ -49,9 +50,17 @@ async function Incident({ params }: Pick<Props, 'params'>) {
         SIGNED_URL_MAX_SECONDS,
       )
     : { data: [] };
-  const captions = new Map(photos.map((p) => [p.path, p.caption]));
+  const details = new Map(photos.map((p) => [p.path, p]));
   const shown = (signed.data ?? []).flatMap((s) =>
-    s.signedUrl && s.path ? [{ url: s.signedUrl, caption: captions.get(s.path) ?? null }] : [],
+    s.signedUrl && s.path
+      ? [
+          {
+            url: s.signedUrl,
+            caption: details.get(s.path)?.caption ?? null,
+            ai: details.get(s.path)?.ai_assisted === true,
+          },
+        ]
+      : [],
   );
 
   return (
@@ -120,6 +129,7 @@ async function Incident({ params }: Pick<Props, 'params'>) {
                   />
                 </a>
                 {p.caption ? <p className="text-muted text-sm">{p.caption}</p> : null}
+                {p.caption && p.ai ? <p className="text-muted text-xs">{PHOTO_AI_LABEL}</p> : null}
               </li>
             ))}
           </ul>

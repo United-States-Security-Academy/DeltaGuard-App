@@ -57,7 +57,7 @@ async function ShiftContent({ params, searchParams }: Props) {
       .maybeSingle(),
     supabase
       .from('attendance_events')
-      .select('id, type, recorded_at, flags, accepted, distance_from_site_m, accuracy_m')
+      .select('id, type, recorded_at, flags, accepted, latitude, distance_from_site_m, accuracy_m')
       .eq('shift_id', id.data.id)
       .order('recorded_at'),
     getTimeZone(supabase),
@@ -187,7 +187,9 @@ async function ShiftContent({ params, searchParams }: Props) {
                 </td>
                 <td className="px-3 py-3">
                   {e.distance_from_site_m === null
-                    ? '—'
+                    ? e.latitude === null && e.accuracy_m === null
+                      ? 'Location not checked'
+                      : '—'
                     : `${Math.round(e.distance_from_site_m)} m`}
                 </td>
                 <td className="px-3 py-3">

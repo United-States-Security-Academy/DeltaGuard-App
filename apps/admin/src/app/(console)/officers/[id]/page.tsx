@@ -65,6 +65,18 @@ async function OfficerContent({ params, searchParams }: Pick<Props, 'params' | '
     email = data.user?.email ?? null;
   }
 
+  // Who agreed to the privacy notice, and to which version (admins only: RLS).
+  const { data: consent } =
+    staff.role === 'admin'
+      ? await supabase
+          .from('user_consents')
+          .select('version, agreed_at')
+          .eq('user_id', officerId)
+          .order('version', { ascending: false })
+          .limit(1)
+          .maybeSingle()
+      : { data: null };
+
   return (
     <>
       <header className="flex flex-col gap-2">
@@ -77,6 +89,13 @@ async function OfficerContent({ params, searchParams }: Pick<Props, 'params' | '
             .filter(Boolean)
             .join(' · ') || 'No contact details yet'}
         </p>
+        {staff.role === 'admin' ? (
+          <p className="text-sm text-slate-500">
+            {consent
+              ? `Agreed to the privacy notice (version ${consent.version}) on ${formatDate(consent.agreed_at.slice(0, 10))}`
+              : 'Has not agreed to the privacy notice yet'}
+          </p>
+        ) : null}
       </header>
 
       <Tabs officerId={officerId} current={tab} />

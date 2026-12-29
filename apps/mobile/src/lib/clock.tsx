@@ -88,7 +88,8 @@ type ClockContextValue = {
   submit: (
     shiftId: string,
     type: AttendanceType,
-    fix: Fix,
+    /** Null when the company's location switch is off. */
+    fix: Fix | null,
     handoverNote?: string,
   ) => Promise<SubmitOutcome>;
 };
@@ -172,16 +173,16 @@ export function ClockProvider({ userId, children }: { userId: string; children: 
     async (
       shiftId: string,
       type: AttendanceType,
-      fix: Fix,
+      fix: Fix | null,
       handoverNote?: string,
     ): Promise<SubmitOutcome> => {
       const parsed = clockEventSchema.safeParse({
         p_shift_id: shiftId,
         p_type: type,
-        p_latitude: fix.latitude,
-        p_longitude: fix.longitude,
-        p_accuracy_m: fix.accuracyM,
-        p_is_mock_location: fix.isMock,
+        p_latitude: fix?.latitude ?? null,
+        p_longitude: fix?.longitude ?? null,
+        p_accuracy_m: fix?.accuracyM ?? null,
+        p_is_mock_location: fix?.isMock ?? false,
         p_device_id: await getOrCreateDeviceId(),
         p_device_time: new Date().toISOString(),
         // Saved with the event, so it also goes through the offline queue.

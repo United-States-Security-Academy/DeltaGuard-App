@@ -8,6 +8,7 @@ import {
 } from '@deltaguard/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
+import { saveSwitches } from './privacy-switches';
 import { supabase } from './supabase';
 
 // Shifts for the signed-in user. RLS only lets officers read their own shifts
@@ -115,12 +116,15 @@ export type CompanySettings = {
   timeZone: string;
   earlyClockInMinutes: number;
   lateGraceMinutes: number;
+  /** The company's location switch (phase 26). */
+  locationEnabled: boolean;
 };
 
 const DEFAULT_SETTINGS: CompanySettings = {
   timeZone: DEFAULT_TIME_ZONE,
   earlyClockInMinutes: 60,
   lateGraceMinutes: 10,
+  locationEnabled: false,
 };
 
 /** Company settings, or the defaults until (or if) they load. */
@@ -150,10 +154,12 @@ export function useCompanySettings(): CompanySettings {
       const { data, error } = await supabase.from('settings').select('*').maybeSingle();
       if (error) throw error;
       if (!data) return DEFAULT_SETTINGS;
+      void saveSwitches({ location: data.location_enabled, ai: data.ai_enabled });
       return {
         timeZone: data.time_zone ?? DEFAULT_TIME_ZONE,
         earlyClockInMinutes: data.early_clock_in_minutes,
         lateGraceMinutes: data.late_grace_minutes,
+        locationEnabled: data.location_enabled,
       };
     },
     staleTime: 10 * 60_000,

@@ -87,6 +87,7 @@ export async function wipeLocalData(userId: string): Promise<void> {
     `deltaguard.clock_queue.${userId}`,
     `sos.pending.${userId}`,
     `sos.contacts.${userId}`,
+    `deltaguard.consent.${userId}`,
   ]) {
     await secureStorage.removeItem(key).catch(() => undefined);
   }

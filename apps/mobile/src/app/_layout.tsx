@@ -118,6 +118,8 @@ function RootNavigator() {
         </Stack.Protected>
         {/* Opened from the invite deep link; works signed in or out. */}
         <Stack.Screen name="set-password" />
+        {/* Privacy policy and terms, signed in or out. */}
+        <Stack.Screen name="legal/[doc]" />
       </Stack>
       {signedIn && locked ? <LockScreen /> : null}
     </View>
