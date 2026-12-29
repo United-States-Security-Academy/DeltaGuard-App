@@ -176,13 +176,13 @@ function buildEmails(payload: HookPayload): Outgoing[] | string {
         return [
           {
             to: user.email,
-            subject: 'Your Deltacon Security client portal access',
+            subject: 'Your DeltaGuard client portal access',
             ...renderEmail({
               preheader: 'Set your password to open the client portal.',
               heading: 'Welcome to the client portal',
               paragraphs: [
                 hello,
-                'Deltacon Security has given you access to its client portal. There you can see what is happening at your sites: who is on duty, today’s shifts, incident reports and activity logs.',
+                'Deltacon Security has given you access to the DeltaGuard client portal. There you can see what is happening at your sites: who is on duty, today’s shifts, incident reports and activity logs.',
                 'Tap the button, then choose your password.',
               ],
               button: { label: 'Set your password', url },
@@ -222,11 +222,11 @@ function buildEmails(payload: HookPayload): Outgoing[] | string {
             to: user.email,
             subject: 'Reset your client portal password',
             ...renderEmail({
-              preheader: 'Choose a new password for the Deltacon Security client portal.',
+              preheader: 'Choose a new password for the DeltaGuard client portal.',
               heading: 'Reset your password',
               paragraphs: [
                 hello,
-                'Someone asked to reset the password for your Deltacon Security client portal login.',
+                'Someone asked to reset the password for your DeltaGuard client portal login.',
                 'Tap the button, then choose a new password.',
               ],
               button: { label: 'Choose a new password', url },

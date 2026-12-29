@@ -36,7 +36,7 @@ async function AcceptInvite({ searchParams }: Pick<PageProps<'/auth/accept'>, 's
         <p>
           {reset
             ? 'Continue to choose a new password for your client portal login.'
-            : 'Deltacon Security has given you access to its client portal. Continue to choose your password.'}
+            : 'Deltacon Security has given you access to the DeltaGuard client portal. Continue to choose your password.'}
         </p>
         <a
           href={`/auth/confirm?${query}`}
