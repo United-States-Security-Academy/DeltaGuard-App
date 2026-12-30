@@ -33,7 +33,7 @@ export const CONSENT_POINTS = [
   {
     key: 'ai',
     title: 'AI',
-    text: 'If your company turns AI on, incident photos are sent to an AI service (Anthropic) that suggests a description. AI can be wrong: you check every suggestion before it is saved.',
+    text: 'If your company turns AI on, incident photos are sent to an AI service that suggests a description. AI can be wrong: you check every suggestion before it is saved.',
   },
 ] as const;
 
@@ -73,7 +73,7 @@ Photos are used to document work. They are seen by the supervisors and administr
 
 ## AI
 
-AI is off until your company turns it on. When it is on, incident photos are sent to Anthropic, an AI company, to suggest a caption, visible text, number plates, damage and the number of people. It is not used to identify people. The suggestions may be wrong and are saved only after a person has checked them.
+AI is off until your company turns it on. When it is on, incident photos are sent to an AI service to suggest a caption, visible text, number plates, damage and the number of people. It is not used to identify people. The suggestions may be wrong and are saved only after a person has checked them.
 
 ## Why we use information
 
@@ -83,7 +83,7 @@ To schedule and pay for work, keep officers and sites safe, document incidents, 
 
 - **Supervisors and administrators,** as far as their role allows.
 - **Clients:** for their own sites only, shifts and hours with the officer’s name, approved incident reports, activity logs and post orders.
-- **Service providers** that run DeltaGuard for us: Supabase (database and files), Expo, Apple and Google (app updates and notifications), Twilio (SOS and welfare texts and calls), Resend (email), Sentry (crash reports), Vercel (websites), Anthropic (AI, when on) and OpenStreetMap (map images).
+- **Service providers** that run DeltaGuard for us: Supabase (database and files), Expo, Apple and Google (app updates and notifications), Twilio (SOS and welfare texts and calls), Resend (email), Sentry (crash reports), Vercel (websites), an AI service (when AI is on) and OpenStreetMap (map images).
 - **Authorities,** when the law requires it.
 
 ## How long we keep it

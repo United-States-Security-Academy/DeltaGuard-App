@@ -208,7 +208,7 @@ export function SettingsForm({
           name="ai_enabled"
           label="AI photo suggestions"
           defaultChecked={settings.ai_enabled}
-          text="On: incident photos of people who agreed to the privacy notice are sent to an AI service (Anthropic) for a suggested description. Off: no photo is sent."
+          text="On: incident photos of people who agreed to the privacy notice are sent to an AI service for a suggested description. Off: no photo is sent."
         />
         <Switch
           name="retention_enabled"
