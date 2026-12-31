@@ -39,7 +39,7 @@ export function OfficerDetailsForm({ values }: { values: OfficerDetailsValues })
           label="Phone"
           name="phone"
           type="tel"
-          placeholder="+2348012345678"
+          placeholder="+12145550123"
           defaultValue={values.phone}
           error={err.phone}
         />
@@ -85,7 +85,7 @@ export function OfficerDetailsForm({ values }: { values: OfficerDetailsValues })
           label="Phone"
           name="ec_phone"
           type="tel"
-          placeholder="+2348012345678"
+          placeholder="+12145550123"
           defaultValue={values.contactPhone}
           error={err.ec_phone}
         />

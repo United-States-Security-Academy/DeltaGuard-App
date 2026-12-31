@@ -77,7 +77,10 @@ async function Report({ params }: Pick<Props, 'params'>) {
                     {fmtTime(e.occurred_at, tz)}
                   </span>
                   <div className="flex min-w-0 flex-1 flex-col gap-2">
-                    <Badge>{DAR_ENTRY_LABELS[e.type as DarEntryType] ?? e.type}</Badge>
+                    {/* The div keeps the label as wide as its text (flex children stretch). */}
+                    <div>
+                      <Badge>{DAR_ENTRY_LABELS[e.type as DarEntryType] ?? e.type}</Badge>
+                    </div>
                     <p className="leading-7 whitespace-pre-line">{e.description}</p>
                     {url ? (
                       <a href={url} target="_blank" rel="noreferrer" className="max-w-sm">
