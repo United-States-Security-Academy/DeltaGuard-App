@@ -75,7 +75,7 @@ function slidesFor(role: UserRole, firstName: string | undefined): Slide[] {
       accent: ACCENT.gold,
       eyebrow: 'Shifts',
       title: 'Know where you’re needed',
-      body: 'See your upcoming shifts in the Shifts tab and tap Acknowledge so your supervisor knows you’ve seen them.',
+      body: 'See your upcoming shifts in the Shifts tab and tap Acknowledge so your Supervisor knows you’ve seen them.',
       needs: 'shifts',
     },
     {
@@ -85,7 +85,7 @@ function slidesFor(role: UserRole, firstName: string | undefined): Slide[] {
       accent: ACCENT.green,
       eyebrow: 'Clock in and out',
       title: 'Clock in when you arrive',
-      body: 'Clock in from Home once you’re on site. Your location is checked only at clock-in and clock-out, never in the background.',
+      body: 'Clock in from the Home screen once you’re on site. Your location is checked.',
       needs: 'shifts',
     },
     {
@@ -105,7 +105,7 @@ function slidesFor(role: UserRole, firstName: string | undefined): Slide[] {
       accent: ACCENT.gold,
       eyebrow: 'Reports',
       title: 'Report what happens',
-      body: 'Log your shift’s activity and file incident reports with photos from Home. No signal? They’re sent as soon as you’re back online.',
+      body: 'Log your shift’s activity and file incident reports with photos from the Home screen.',
       needs: 'reports',
     },
     {
@@ -115,7 +115,7 @@ function slidesFor(role: UserRole, firstName: string | undefined): Slide[] {
       accent: ACCENT.sky,
       eyebrow: 'Messages',
       title: 'Stay in touch',
-      body: 'Message your supervisor and your site team from the Messages tab, with photos when you need them.',
+      body: 'Message your Supervisor and your site team from the Messages tab.',
     },
     {
       key: 'sos',
@@ -124,7 +124,7 @@ function slidesFor(role: UserRole, firstName: string | undefined): Slide[] {
       accent: ACCENT.red,
       eyebrow: 'SOS',
       title: 'Help in an emergency',
-      body: 'Hold the red SOS button for 2 seconds. You have 5 seconds to cancel, then supervisors are alerted with your location.',
+      body: 'Hold the red SOS button for 2 seconds. You have 5 seconds to cancel, then your Supervisors are alerted with your location.',
     },
     {
       key: 'welfare',
@@ -133,7 +133,7 @@ function slidesFor(role: UserRole, firstName: string | undefined): Slide[] {
       accent: ACCENT.green,
       eyebrow: 'Welfare checks',
       title: 'We check you’re OK',
-      body: 'While you’re on duty the app asks now and then if you’re OK. Answer it: if you don’t, your supervisor is alerted.',
+      body: 'While you’re on duty the app asks now and then if you’re OK. Answer it: if you don’t, your Supervisor is alerted.',
       needs: 'shifts',
     },
     {
@@ -142,8 +142,8 @@ function slidesFor(role: UserRole, firstName: string | undefined): Slide[] {
       chips: ['clipboard', 'school', 'location'],
       accent: ACCENT.gold,
       eyebrow: 'Home',
-      title: 'Everything else is on Home',
-      body: 'Sites, forms to fill in, training and your alerts are on the Home screen, with a badge when something needs you.',
+      title: 'Everything else is on the Home screen',
+      body: 'Sites, forms to fill in, training and your alerts are on the Home screen.',
     },
     {
       key: 'done',
