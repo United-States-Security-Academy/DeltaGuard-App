@@ -11,7 +11,8 @@ import { createClient } from '@/lib/supabase/server';
 import { publicMessage } from '@/lib/server-errors';
 
 // Used from both the officer page (pick a site) and the site page (pick an
-// officer). Only admins assign; RLS enforces the same rule.
+// officer or a supervisor). Only admins assign; RLS enforces the same rule.
+// A supervisor's assignments decide which sites they see and manage (phase 22b).
 
 export async function assignOfficer(_prev: ActionState, fd: FormData): Promise<ActionState> {
   await requireAdmin();
@@ -23,14 +24,20 @@ export async function assignOfficer(_prev: ActionState, fd: FormData): Promise<A
 
   const supabase = await createClient();
 
-  // Only active officers can be assigned.
-  const { data: officer } = await supabase
+  // Only active officers and supervisors can be assigned.
+  const { data: person } = await supabase
     .from('profiles')
     .select('role, employment_status')
     .eq('id', parsed.data.officer_id)
     .maybeSingle();
-  if (officer?.role !== 'officer' || officer.employment_status !== 'active') {
-    return { ok: false, message: 'Only active officers can be assigned to a site.' };
+  if (
+    (person?.role !== 'officer' && person?.role !== 'supervisor') ||
+    person.employment_status !== 'active'
+  ) {
+    return {
+      ok: false,
+      message: 'Only active officers and supervisors can be assigned to a site.',
+    };
   }
 
   const { error } = await supabase.from('site_assignments').insert(parsed.data);

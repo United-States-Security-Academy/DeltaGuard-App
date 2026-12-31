@@ -128,7 +128,7 @@ default) or `sites.welfare_policy_id`. A "Standard" policy is seeded but not sel
 ### AI photo analysis (phase 21)
 
 Officers get AI suggestions (caption, plates, visible text, damage, people count) for incident
-photos. The phone calls the Edge Function `analyze-photo`, which calls the Claude API: the key is a
+photos. The phone calls the Edge Function `analyze-photo`, which calls the AI service: the key is a
 function secret and never reaches the app. Per Supabase project:
 
 1. `pnpm supabase secrets set AI_API_KEY=... AI_VISION_MODEL=claude-haiku-5-5` (see

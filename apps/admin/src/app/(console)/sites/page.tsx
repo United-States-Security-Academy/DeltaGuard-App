@@ -37,7 +37,7 @@ async function SitesContent({
     supabase
       .from('sites')
       .select(
-        'id, name, address, latitude, longitude, clock_in_radius_m, active, client_id, clients(name), site_assignments(count)',
+        'id, name, address, latitude, longitude, clock_in_radius_m, active, client_id, clients(name), site_assignments(profiles(role))',
       )
       .order('name'),
     supabase.from('clients').select('id, name').order('name'),
@@ -112,7 +112,9 @@ async function SitesContent({
                   <Badge tone="warn">Not set</Badge>
                 )}
               </td>
-              <td className="px-3 py-3">{s.site_assignments[0]?.count ?? 0}</td>
+              <td className="px-3 py-3">
+                {s.site_assignments.filter((a) => a.profiles?.role === 'officer').length}
+              </td>
               <td className="px-3 py-3">
                 <Badge tone={s.active ? 'good' : 'neutral'}>
                   {s.active ? 'Active' : 'Inactive'}

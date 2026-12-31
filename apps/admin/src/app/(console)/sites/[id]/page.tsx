@@ -38,21 +38,21 @@ async function SiteContent({ params }: Pick<Props, 'params'>) {
   const isAdmin = staff.role === 'admin';
 
   const supabase = await createClient();
-  const [siteResult, assignments, officers, clients, center, postOrders, companyZone] =
+  const [siteResult, assignments, people, clients, center, postOrders, companyZone] =
     await Promise.all([
       supabase.from('sites').select('*, clients(id, name)').eq('id', id.data.id).maybeSingle(),
       supabase
         .from('site_assignments')
-        .select('officer_id, created_at, profiles(full_name, phone, employment_status)')
+        .select('officer_id, created_at, profiles(full_name, phone, role, employment_status)')
         .eq('site_id', id.data.id),
       isAdmin
         ? supabase
             .from('profiles')
-            .select('id, full_name')
-            .eq('role', 'officer')
+            .select('id, full_name, role')
+            .in('role', ['officer', 'supervisor'])
             .eq('employment_status', 'active')
             .order('full_name')
-        : Promise.resolve({ data: [] as { id: string; full_name: string | null }[] }),
+        : Promise.resolve({ data: [] as { id: string; full_name: string | null; role: string }[] }),
       isAdmin
         ? supabase.from('clients').select('id, name').order('name')
         : Promise.resolve({ data: null }),
@@ -70,11 +70,20 @@ async function SiteContent({ params }: Pick<Props, 'params'>) {
   const site = siteResult.data;
   if (!site) notFound();
 
-  const assigned = assignments.data ?? [];
+  // Supervisors are linked to sites the same way as officers, but they only
+  // manage the site: they aren't scheduled and don't acknowledge post orders.
+  // (Supervisors can't read each other's profiles, so only admins see them.)
+  const everyone = assignments.data ?? [];
+  const assigned = everyone.filter((a) => a.profiles?.role === 'officer');
+  const managers = everyone.filter((a) => a.profiles && a.profiles.role !== 'officer');
   const assignedIds = new Set(assigned.map((a) => a.officer_id));
-  const options = (officers.data ?? [])
-    .filter((o) => !assignedIds.has(o.id))
-    .map((o) => ({ value: o.id, label: o.full_name ?? 'Unnamed officer' }));
+  const linkedIds = new Set(everyone.map((a) => a.officer_id));
+  const choices = (role: string) =>
+    (people.data ?? [])
+      .filter((p) => p.role === role && !linkedIds.has(p.id))
+      .map((p) => ({ value: p.id, label: p.full_name ?? `Unnamed ${role}` }));
+  const options = choices('officer');
+  const supervisorOptions = choices('supervisor');
 
   // Assigned officers who acknowledged each post order's current version.
   const orders = postOrders.data ?? [];
@@ -173,6 +182,61 @@ async function SiteContent({ params }: Pick<Props, 'params'>) {
           ) : null}
         </div>
       </Card>
+
+      {isAdmin ? (
+        <Card title={`Supervisors (${managers.length})`}>
+          <div className="flex flex-col gap-4">
+            <p className="text-sm text-muted">
+              Supervisors see and manage only the sites they are linked to: shifts, incidents,
+              activity logs, timesheets and officers.
+            </p>
+            {managers.length === 0 ? (
+              <EmptyState>No supervisor is linked to this site yet.</EmptyState>
+            ) : (
+              <Table head={['Supervisor', 'Phone', 'Status', 'Since', '']}>
+                {managers.map((a) => (
+                  <tr key={a.officer_id}>
+                    <td className="px-3 py-3 font-medium">
+                      {a.profiles?.full_name ?? 'Unnamed supervisor'}
+                      {a.profiles?.role === 'admin' ? (
+                        <span className="text-muted"> (admin)</span>
+                      ) : null}
+                    </td>
+                    <td className="px-3 py-3">{a.profiles?.phone ?? '—'}</td>
+                    <td className="px-3 py-3">
+                      {a.profiles ? <EmploymentBadge status={a.profiles.employment_status} /> : '—'}
+                    </td>
+                    <td className="px-3 py-3">{formatDate(a.created_at.slice(0, 10))}</td>
+                    <td className="px-3 py-3">
+                      <ActionButton
+                        action={unassignOfficer}
+                        fields={{ site_id: site.id, officer_id: a.officer_id }}
+                        label="Remove"
+                        confirm={`Remove ${a.profiles?.full_name ?? 'this supervisor'} from ${site.name}? They will no longer see this site.`}
+                      />
+                    </td>
+                  </tr>
+                ))}
+              </Table>
+            )}
+            {supervisorOptions.length > 0 ? (
+              <PickForm
+                action={assignOfficer}
+                fields={{ site_id: site.id }}
+                name="officer_id"
+                label="Link a supervisor"
+                placeholder="Choose a supervisor…"
+                options={supervisorOptions}
+                submitLabel="Link"
+              />
+            ) : (
+              <p className="text-sm text-muted">
+                There is no other active supervisor to link. Invite one on the Users page.
+              </p>
+            )}
+          </div>
+        </Card>
+      ) : null}
 
       <Card
         title={`Post orders (${orders.filter((o) => !o.archived_at).length})`}

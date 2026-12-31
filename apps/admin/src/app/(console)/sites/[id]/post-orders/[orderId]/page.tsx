@@ -56,7 +56,7 @@ async function PostOrderContent({ params }: Pick<Props, 'params'>) {
       .eq('post_order_id', orderId),
     supabase
       .from('site_assignments')
-      .select('officer_id, profiles(full_name, employment_status)')
+      .select('officer_id, profiles(full_name, role, employment_status)')
       .eq('site_id', siteId),
     getTimeZone(supabase),
   ]);
@@ -84,6 +84,8 @@ async function PostOrderContent({ params }: Pick<Props, 'params'>) {
 
   const rank: Record<AckState, number> = { never: 0, outdated: 1, current: 2 };
   const rows = (assignments.data ?? [])
+    // Linked supervisors don't work shifts, so they have nothing to acknowledge.
+    .filter((a) => a.profiles?.role === 'officer')
     .map((a) => {
       const ack = latest.get(a.officer_id);
       const state: AckState = !ack
