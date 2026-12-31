@@ -199,7 +199,7 @@ export function SiteForm({
                 value={c[key]}
                 placeholder={
                   key === 'phone'
-                    ? '+2348012345678'
+                    ? '+12145550123'
                     : key === 'role'
                       ? 'e.g. Facility manager'
                       : undefined

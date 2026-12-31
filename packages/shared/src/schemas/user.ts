@@ -16,7 +16,7 @@ export const fullNameSchema = z.string().trim().min(1, 'Name is required').max(2
 export const phoneSchema = z
   .string()
   .trim()
-  .regex(/^\+[1-9][0-9]{6,14}$/, 'Use international format, e.g. +2348012345678');
+  .regex(/^\+[1-9][0-9]{6,14}$/, 'Use international format, e.g. +12145550123');
 
 /** Fields any user may change on their own profile. */
 export const ownProfileUpdateSchema = z

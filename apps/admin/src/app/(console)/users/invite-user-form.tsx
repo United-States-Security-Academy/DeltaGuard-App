@@ -29,7 +29,7 @@ export function InviteUserForm() {
           label="Phone (optional)"
           name="phone"
           type="tel"
-          placeholder="+2348012345678"
+          placeholder="+12145550123"
           error={state?.fieldErrors?.phone}
         />
         <Select label="Role" name="role" defaultValue="officer">
