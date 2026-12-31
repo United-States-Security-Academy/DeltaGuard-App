@@ -8,7 +8,7 @@ const NOTICES: Record<string, string> = {
   link_invalid:
     'That link is invalid, expired or already used. Use “Forgot your password?” for a new one, or ask an admin to resend your invite.',
   expired: 'Your session ended after 12 hours. Sign in again.',
-  use_portal: 'You were signed out: client accounts sign in to the Deltacon client portal.',
+  use_portal: 'You were signed out: client accounts sign in to the DeltaGuard client portal.',
 };
 
 export default function LoginPage({ searchParams }: PageProps<'/login'>) {

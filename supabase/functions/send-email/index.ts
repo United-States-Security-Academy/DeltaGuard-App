@@ -182,12 +182,12 @@ function buildEmails(payload: HookPayload): Outgoing[] | string {
               heading: 'Welcome to the client portal',
               paragraphs: [
                 hello,
-                'Deltacon Security has given you access to the DeltaGuard client portal. There you can see what is happening at your sites: who is on duty, today’s shifts, incident reports and activity logs.',
+                'Deltacon Security Group (DSG) has given you access to the DeltaGuard client portal. There you can see what is happening at your sites: who is on duty, today’s shifts, incident reports and activity logs.',
                 'Tap the button, then choose your password.',
               ],
               button: { label: 'Set your password', url },
               footnote:
-                'This link works once and expires. If it has expired, ask Deltacon Security to send a new invite.',
+                'This link works once and expires. If it has expired, ask Deltacon Security Group (DSG) to send a new invite.',
             }),
           },
         ];
@@ -201,7 +201,7 @@ function buildEmails(payload: HookPayload): Outgoing[] | string {
             heading: 'Welcome to DeltaGuard',
             paragraphs: [
               hello,
-              'Deltacon Security has created a DeltaGuard account for you. Use it to see your shifts, clock in and out, file reports and message your supervisor.',
+              'Deltacon Security Group (DSG) has created a DeltaGuard account for you. Use it to see your shifts, clock in and out, file reports and message your supervisor.',
               'Officers: open this email on your phone with the DeltaGuard app installed, then tap the button and choose "open the app".',
             ],
             button: { label: 'Set your password', url },

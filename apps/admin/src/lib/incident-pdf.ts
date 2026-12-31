@@ -1,7 +1,7 @@
 import 'server-only';
 
 import {
-  COMPANY_NAME,
+  APP_NAME,
   formatDate,
   formatTimeRange,
   INCIDENT_SEVERITY_LABELS,
@@ -182,14 +182,14 @@ export async function renderIncidentPdf(
   const doc = await PDFDocument.create();
   const title = `Incident report: ${incidentCategoryLabel(incident.category)}`;
   doc.setTitle(title);
-  doc.setAuthor(COMPANY_NAME);
+  doc.setAuthor(APP_NAME);
   doc.setCreator('DeltaGuard');
   const font = await doc.embedFont(StandardFonts.Helvetica);
   const bold = await doc.embedFont(StandardFonts.HelveticaBold);
   const w = new Writer(doc, font, bold);
   const when = (iso: string) => formatWhen(iso, timeZone);
 
-  w.text(COMPANY_NAME.toUpperCase(), { size: 8, bold: true, color: GOLD });
+  w.text(APP_NAME.toUpperCase(), { size: 8, bold: true, color: GOLD });
   w.text(title, { size: 18, bold: true });
   w.text(
     `${when(incident.occurredAt)} · ${incident.site.name ?? 'Unknown site'} · Severity: ${
@@ -275,7 +275,7 @@ export async function renderIncidentPdf(
   for (const [i, page] of pages.entries()) {
     page.drawText(
       w.clean(
-        `${COMPANY_NAME} · Confidential · Generated ${generated} by ${generatedBy} · Page ${i + 1} of ${pages.length}`,
+        `${APP_NAME} · Confidential · Generated ${generated} by ${generatedBy} · Page ${i + 1} of ${pages.length}`,
       ),
       { x: MARGIN, y: MARGIN / 2, size: 7.5, font, color: MUTED },
     );

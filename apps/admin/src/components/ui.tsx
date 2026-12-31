@@ -9,7 +9,7 @@ export function AuthCard({ title, children }: { title: string; children: ReactNo
     <main className="flex flex-1 items-center justify-center p-6">
       <div className="w-full max-w-sm panel p-7">
         <div className="mb-6 flex flex-col items-center gap-3 text-center">
-          <Image src="/logo.png" alt="Deltacon Security" width={64} height={80} priority />
+          <Image src="/logo.png" alt="DeltaGuard" width={64} height={80} priority />
           <h1 className="text-xl font-semibold">{title}</h1>
         </div>
         {children}

@@ -1,4 +1,4 @@
-import { APP_NAME, COMPANY_NAME } from '@deltaguard/shared';
+import { APP_NAME } from '@deltaguard/shared';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
 import { useState } from 'react';
@@ -17,7 +17,7 @@ const HEIGHT = 200;
 const TILE_URL = (z: number, x: number, y: number) =>
   `https://tile.openstreetmap.org/${z}/${x}/${y}.png`;
 // The OSM tile policy requires an identifying User-Agent and attribution.
-const TILE_HEADERS = { 'User-Agent': `${APP_NAME}/1.0 (${COMPANY_NAME} internal app)` };
+const TILE_HEADERS = { 'User-Agent': `${APP_NAME}/1.0 (internal app)` };
 
 /** Web Mercator position of a point, in pixels at zoom z. */
 function project(lat: number, lng: number, z: number) {

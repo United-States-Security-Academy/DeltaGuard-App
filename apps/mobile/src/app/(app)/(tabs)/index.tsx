@@ -1,4 +1,4 @@
-import { COMPANY_NAME, formatTimeRange, type UserRole, toZoned } from '@deltaguard/shared';
+import { APP_NAME, formatTimeRange, type UserRole, toZoned } from '@deltaguard/shared';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { type Href, router } from 'expo-router';
 import type { ComponentProps } from 'react';
@@ -43,7 +43,7 @@ export default function HomeScreen() {
       contentContainerClassName="gap-5 px-5 pb-36 pt-4"
     >
       <View className="gap-1.5">
-        <Eyebrow>{COMPANY_NAME}</Eyebrow>
+        <Eyebrow>{APP_NAME}</Eyebrow>
         <Title>
           <Greeting />
           {firstName ? `, ${firstName}` : ''}

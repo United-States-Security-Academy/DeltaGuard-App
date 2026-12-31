@@ -21,7 +21,7 @@ export const ACCESS_MESSAGES = {
     'Your registered device was reset by an admin. Sign in again to register this phone.',
   unsupported: 'DeltaGuard only runs on iOS and Android phones.',
   client:
-    'This app is for Deltacon officers and supervisors. Clients sign in to the client portal in a web browser.',
+    'This app is for DeltaGuard officers and supervisors. Clients sign in to the client portal in a web browser.',
 } as const;
 
 const denied = (message: string): AccessResult => ({ ok: false, kind: 'denied', message });

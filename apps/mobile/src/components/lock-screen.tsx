@@ -37,7 +37,7 @@ export function LockScreen() {
           source={logo}
           style={{ width: 96, height: 120, alignSelf: 'center' }}
           contentFit="contain"
-          accessibilityLabel="Deltacon Security Group badge"
+          accessibilityLabel="DeltaGuard badge"
         />
         <View className="gap-2">
           <Title>{APP_NAME} is locked</Title>

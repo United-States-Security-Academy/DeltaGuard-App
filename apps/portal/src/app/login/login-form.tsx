@@ -44,7 +44,7 @@ export function LoginForm({ notice }: { notice?: string }) {
           Forgot your password?
         </Link>
       </form>
-      <p className="text-muted mt-5 text-center text-xs">Need access? Contact Deltacon Security.</p>
+      <p className="text-muted mt-5 text-center text-xs">Need access? Contact DeltaGuard.</p>
       <LegalLinks className="mt-3 text-center" />
     </AuthCard>
   );

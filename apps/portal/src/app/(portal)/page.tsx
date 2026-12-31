@@ -196,7 +196,7 @@ async function SiteView({ site }: { site: PortalSite }) {
       <Section
         title="Incident reports"
         note={`Last ${INCIDENT_DAYS} days`}
-        about="Each report appears here once Deltacon has reviewed it."
+        about="Each report appears here once DeltaGuard has reviewed it."
       >
         {incidents.error ? (
           <ErrorText>{loadFailed('incident reports', incidents.error)}</ErrorText>

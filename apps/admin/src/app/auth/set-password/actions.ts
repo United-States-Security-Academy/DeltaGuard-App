@@ -31,7 +31,7 @@ export async function setPassword(_prev: ActionState, formData: FormData): Promi
   // Officers and clients never use the console: sign them out here.
   await supabase.auth.signOut({ scope: 'local' });
   if (role === 'client') {
-    return { ok: true, message: 'Password set. Sign in to the Deltacon client portal.' };
+    return { ok: true, message: 'Password set. Sign in to the DeltaGuard client portal.' };
   }
   return {
     ok: true,

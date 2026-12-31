@@ -1,5 +1,4 @@
 export const APP_NAME = 'DeltaGuard';
-export const COMPANY_NAME = 'Deltacon Security';
 
 // Keep in sync with the Postgres enums in supabase/migrations.
 export const USER_ROLES = ['officer', 'supervisor', 'admin'] as const;

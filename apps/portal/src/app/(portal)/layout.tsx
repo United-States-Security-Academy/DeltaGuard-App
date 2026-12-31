@@ -32,7 +32,7 @@ export default function PortalLayout({ children }: LayoutProps<'/'>) {
       </header>
       <main className="flex flex-1 flex-col gap-5">{children}</main>
       <footer className="text-muted pb-2 text-center text-xs">
-        {APP_NAME}. Questions about your service? Contact your Deltacon account manager.
+        {APP_NAME}. Questions about your service? Contact your {APP_NAME} account manager.
         <LegalLinks className="mt-2" />
       </footer>
     </div>

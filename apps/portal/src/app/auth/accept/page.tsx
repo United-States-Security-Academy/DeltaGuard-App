@@ -21,8 +21,7 @@ async function AcceptInvite({ searchParams }: Pick<PageProps<'/auth/accept'>, 's
     return (
       <AuthCard title="Invalid link">
         <p className="text-sm">
-          This link is incomplete. Open the invite email again, or ask Deltacon Security to send a
-          new one.
+          This link is incomplete. Open the invite email again, or ask DeltaGuard to send a new one.
         </p>
       </AuthCard>
     );
@@ -36,7 +35,7 @@ async function AcceptInvite({ searchParams }: Pick<PageProps<'/auth/accept'>, 's
         <p>
           {reset
             ? 'Continue to choose a new password for your client portal login.'
-            : 'Deltacon Security has given you access to the DeltaGuard client portal. Continue to choose your password.'}
+            : 'You have been given access to the DeltaGuard client portal. Continue to choose your password.'}
         </p>
         <a
           href={`/auth/confirm?${query}`}
