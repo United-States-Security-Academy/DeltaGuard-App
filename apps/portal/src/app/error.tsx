@@ -15,7 +15,7 @@ export default function ErrorPage({
       <div className="panel w-full max-w-md p-7 text-center">
         <h1 className="text-xl font-semibold">Something went wrong</h1>
         <p className="text-muted mt-2 text-sm">
-          The page couldn’t be loaded. Try again; if it keeps happening, contact Deltacon Security
+          The page couldn’t be loaded. Try again; if it keeps happening, contact DeltaGuard
           {error.digest ? (
             <>
               {' '}

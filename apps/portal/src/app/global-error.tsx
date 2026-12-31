@@ -8,7 +8,7 @@ export default function GlobalError({ error }: { error: Error & { digest?: strin
       <body style={{ fontFamily: 'system-ui, sans-serif', padding: '3rem', textAlign: 'center' }}>
         <h1>Something went wrong</h1>
         <p>
-          Reload the page. If it keeps happening, contact Deltacon Security
+          Reload the page. If it keeps happening, contact DeltaGuard
           {error.digest ? ` and quote reference ${error.digest}` : ''}.
         </p>
       </body>

@@ -109,7 +109,7 @@ export default function WelcomePage() {
             <Step
               n="01"
               title="You’re invited"
-              text="Deltacon Security sends an invitation to the people at your company who should see your sites."
+              text="DeltaGuard sends an invitation to the people at your company who should see your sites."
             />
             <Step
               n="02"
@@ -159,8 +159,8 @@ export default function WelcomePage() {
             Peace of mind, one sign-in away.
           </h2>
           <p className="relative mx-auto mt-3 max-w-lg text-white/60">
-            Already invited? Sign in. Need access for someone at your company? Contact your Deltacon
-            account manager.
+            Already invited? Sign in. Need access for someone at your company? Contact your
+            DeltaGuard account manager.
           </p>
           <Link
             href="/login"

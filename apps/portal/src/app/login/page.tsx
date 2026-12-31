@@ -5,7 +5,7 @@ import { LoginForm } from './login-form';
 const NOTICES: Record<string, string> = {
   not_allowed: 'You were signed out: this account does not have access to the client portal.',
   link_invalid:
-    'That link is invalid, expired or already used. Use “Forgot your password?” for a new one, or ask Deltacon Security to resend your invite.',
+    'That link is invalid, expired or already used. Use “Forgot your password?” for a new one, or ask DeltaGuard to resend your invite.',
   expired: 'For your security you were signed out after 12 hours. Sign in again.',
 };
 

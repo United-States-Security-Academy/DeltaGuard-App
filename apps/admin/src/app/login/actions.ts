@@ -32,7 +32,7 @@ export async function signIn(_prev: ActionState, formData: FormData): Promise<Ac
   // Client logins use the separate client portal (apps/portal).
   if (claims?.user_role === 'client') {
     await supabase.auth.signOut({ scope: 'local' });
-    return { ok: false, message: 'Client accounts sign in to the Deltacon client portal.' };
+    return { ok: false, message: 'Client accounts sign in to the DeltaGuard client portal.' };
   }
 
   // Officers and inactive staff are not allowed in the console at all.

@@ -10,7 +10,7 @@ export function AuthCard({ title, children }: { title: string; children: ReactNo
       <div className="panel w-full max-w-sm p-7">
         <div className="mb-6 flex flex-col items-center gap-3 text-center">
           <Link href="/welcome" aria-label="Client portal home">
-            <Image src="/logo.png" alt="Deltacon Security" width={64} height={80} priority />
+            <Image src="/logo.png" alt="DeltaGuard" width={64} height={80} priority />
           </Link>
           <p className="text-muted text-xs font-semibold tracking-wider uppercase">Client portal</p>
           <h1 className="text-xl font-semibold">{title}</h1>

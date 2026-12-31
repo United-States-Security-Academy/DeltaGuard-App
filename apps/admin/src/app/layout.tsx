@@ -1,4 +1,4 @@
-import { APP_NAME, COMPANY_NAME } from '@deltaguard/shared';
+import { APP_NAME } from '@deltaguard/shared';
 import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 import { Geist, Geist_Mono } from 'next/font/google';
@@ -19,7 +19,7 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: `${APP_NAME} Admin`,
-  description: `Internal admin console for ${COMPANY_NAME}`,
+  description: `${APP_NAME} admin console`,
 };
 
 export default async function RootLayout({ children }: LayoutProps<'/'>) {

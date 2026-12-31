@@ -1,4 +1,4 @@
-import { COMPANY_NAME } from '@deltaguard/shared';
+import { APP_NAME } from '@deltaguard/shared';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
@@ -83,7 +83,7 @@ export default function WelcomeScreen() {
               source={logo}
               style={{ width: LOGO_WIDTH, height: LOGO_HEIGHT }}
               contentFit="contain"
-              accessibilityLabel="Deltacon Security Group badge"
+              accessibilityLabel="DeltaGuard badge"
             />
           </Animated.View>
         </View>
@@ -96,7 +96,7 @@ export default function WelcomeScreen() {
         style={{ paddingBottom: Math.max(insets.bottom, 16) + 8 }}
       >
         <View className="gap-3">
-          <Eyebrow>{COMPANY_NAME}</Eyebrow>
+          <Eyebrow>{APP_NAME}</Eyebrow>
           <Title>Every post covered.{'\n'}Every shift accounted for.</Title>
           <Text className="text-base leading-6 text-white/70">
             Clock in on site, read your post orders, file reports and reach your team, all in one

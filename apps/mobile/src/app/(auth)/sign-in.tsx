@@ -59,7 +59,7 @@ export default function SignInScreen() {
               source={logo}
               style={{ width: 72, height: 90 }}
               contentFit="contain"
-              accessibilityLabel="Deltacon Security Group badge"
+              accessibilityLabel="DeltaGuard badge"
             />
           </View>
           <View className="items-center gap-2">

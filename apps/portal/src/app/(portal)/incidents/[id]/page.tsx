@@ -92,7 +92,7 @@ async function Incident({ params }: Pick<Props, 'params'>) {
             ],
             ['Police called', incident.police_called ? 'Yes' : 'No'],
             [
-              'Reviewed by Deltacon',
+              'Reviewed by DeltaGuard',
               incident.approved_at ? fmtDateTime(incident.approved_at, tz) : 'Yes',
             ],
           ].map(([label, value]) => (

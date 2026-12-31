@@ -95,7 +95,7 @@ export default function SetPasswordScreen() {
             <Body>
               {isReset
                 ? 'This link from your DeltaGuard email lets you choose a new password. Continue only if you asked for it.'
-                : 'This link from your DeltaGuard email lets you choose a password. Continue only if you were invited by Deltacon.'}
+                : 'This link from your DeltaGuard email lets you choose a password. Continue only if you were expecting this invite.'}
             </Body>
             <Button title="Continue" onPress={verify} />
             <Button title="Cancel" variant="secondary" onPress={() => router.replace('/')} />

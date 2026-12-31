@@ -56,7 +56,7 @@ export function renderEmail(o: LayoutOptions): { html: string; text: string } {
 ${o.paragraphs.map(p).join('\n')}
 ${button}${code}${footnote}
 </td></tr>
-<tr><td style="padding:16px 4px 0;font-size:11px;line-height:16px;color:#5F6B7D;">Deltacon Security · internal system. If you weren't expecting this email, you can ignore it.</td></tr>
+<tr><td style="padding:16px 4px 0;font-size:11px;line-height:16px;color:#5F6B7D;">Deltacon Security Group (DSG). If you weren't expecting this email, you can ignore it.</td></tr>
 </table></td></tr></table>
 </body></html>`;
 

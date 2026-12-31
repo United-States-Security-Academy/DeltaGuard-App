@@ -60,7 +60,7 @@ export async function GET(
       c.value(e, { timeZone: entryZone(e, timeZone), companyZone: timeZone }),
     ),
   );
-  const name = `deltacon-payroll-${period.starts_on}-to-${period.ends_on}`;
+  const name = `deltaguard-payroll-${period.starts_on}-to-${period.ends_on}`;
   const headers = { 'Cache-Control': 'no-store' };
   const audited = await recordAudit(
     supabase,

@@ -96,7 +96,7 @@ function Brand() {
       <Image src="/logo.png" alt="" width={40} height={50} className="h-11 w-auto" priority />
       <span className="leading-tight">
         <span className="block font-bold tracking-wide">{APP_NAME}</span>
-        <span className="block text-xs text-muted">Deltacon Security</span>
+        <span className="block text-xs text-muted">Admin console</span>
       </span>
     </Link>
   );

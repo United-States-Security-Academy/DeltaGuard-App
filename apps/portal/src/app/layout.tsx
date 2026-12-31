@@ -1,4 +1,4 @@
-import { APP_NAME, COMPANY_NAME } from '@deltaguard/shared';
+import { APP_NAME } from '@deltaguard/shared';
 import type { Metadata } from 'next';
 import { Geist } from 'next/font/google';
 import { connection } from 'next/server';
@@ -9,7 +9,7 @@ const geistSans = Geist({ variable: '--font-geist-sans', subsets: ['latin'] });
 
 export const metadata: Metadata = {
   title: `${APP_NAME} Client Portal`,
-  description: `What is happening at your sites, from ${COMPANY_NAME}`,
+  description: 'What is happening at your sites',
   robots: { index: false, follow: false },
 };
 
