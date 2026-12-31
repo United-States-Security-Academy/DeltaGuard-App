@@ -1,6 +1,7 @@
 import {
   addDaysIso,
   fromZoned,
+  INCIDENT_SEVERITY_LABELS,
   type IncidentSeverity,
   incidentCategoryLabel,
   todayInZone,
@@ -11,8 +12,7 @@ import type { ReactNode } from 'react';
 import { Suspense } from 'react';
 
 import { ChevronRightIcon } from '@/components/icons';
-import { SeverityBadge } from '@/components/severity-badge';
-import { Badge, ErrorText } from '@/components/ui';
+import { type BadgeTone, ErrorText } from '@/components/ui';
 import { requireClient } from '@/lib/auth';
 import { activeSites, type PortalSite, pickSite } from '@/lib/data';
 import { fmtDay, fmtShiftTimes, fmtTime, shiftDetail, shiftState } from '@/lib/format';
@@ -23,7 +23,8 @@ import { AutoRefresh } from './auto-refresh';
 
 // The client portal is this one page: for one site at a time, who is on duty
 // right now, today's shifts, recent incident reports and recent activity logs.
-// Tapping a report or a log opens it.
+// Tapping a report or a log opens it. It is laid out as a single site report:
+// one sheet, with every list hung on the same date/time column.
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -51,7 +52,7 @@ export default function HomePage({ searchParams }: PageProps<'/'>) {
 }
 
 async function Home({ searchParams }: Pick<PageProps<'/'>, 'searchParams'>) {
-  const me = await requireClient();
+  await requireClient();
   let sites: PortalSite[];
   try {
     sites = await activeSites();
@@ -60,53 +61,48 @@ async function Home({ searchParams }: Pick<PageProps<'/'>, 'searchParams'>) {
   }
 
   const site = pickSite((await searchParams).site, sites);
-  const firstName = me.fullName?.trim().split(/\s+/)[0];
 
   return (
     <>
       <AutoRefresh />
-      <div className="flex flex-col gap-1">
-        <h1 className="text-2xl font-bold">{firstName ? `Hello, ${firstName}` : 'Your sites'}</h1>
-        <p className="text-muted text-sm">
-          What is happening at your {sites.length > 1 ? 'sites' : 'site'}. This page updates by
-          itself every minute.
-        </p>
-      </div>
-
       {sites.length > 1 ? <SitePicker sites={sites} current={site} /> : null}
 
       {site ? (
         <SiteView site={site} />
       ) : (
-        <p className="panel text-muted p-8 text-center">
-          You don’t have any active sites with us yet.
-        </p>
+        <div className="panel px-5 py-10 sm:px-8">
+          <h1 className="text-xl font-semibold">No active sites</h1>
+          <p className="text-muted mt-1">You don’t have any active sites with us yet.</p>
+        </div>
       )}
     </>
   );
 }
 
-/** One button per site; the chosen one is filled. Plain links: no JavaScript needed. */
+/** One tab per site, the chosen one underlined. Plain links: no JavaScript needed. */
 function SitePicker({ sites, current }: { sites: PortalSite[]; current: PortalSite | null }) {
   return (
-    <nav aria-label="Your sites" className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
-      {sites.map((s) => {
-        const active = s.id === current?.id;
-        return (
-          <Link
-            key={s.id}
-            href={`/?site=${s.id}`}
-            aria-current={active ? 'page' : undefined}
-            className={`rounded-full px-4 py-2 text-sm font-medium whitespace-nowrap transition-colors ${
-              active
-                ? 'bg-ink dark:bg-gold dark:text-ink text-white'
-                : 'bg-surface text-muted hover:text-fg shadow-sm'
-            }`}
-          >
-            {s.name}
-          </Link>
-        );
-      })}
+    <nav aria-label="Your sites" className="border-fg/15 overflow-x-auto border-b">
+      <ul className="flex gap-6 px-1 sm:gap-8">
+        {sites.map((s) => {
+          const active = s.id === current?.id;
+          return (
+            <li key={s.id}>
+              <Link
+                href={`/?site=${s.id}`}
+                aria-current={active ? 'page' : undefined}
+                className={`focus-visible:outline-gold block border-b-2 py-3 text-sm whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 ${
+                  active
+                    ? 'border-fg font-semibold'
+                    : 'text-muted hover:text-fg border-transparent font-medium'
+                }`}
+              >
+                {s.name}
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
     </nav>
   );
 }
@@ -154,22 +150,19 @@ async function SiteView({ site }: { site: PortalSite }) {
     (s) => Date.parse(s.starts_at) > now.getTime() && s.status !== 'missed',
   );
 
-  return (
-    <>
-      <section className="panel flex flex-col gap-4 p-5 sm:p-6">
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <div>
-            <h2 className="text-xl font-semibold">{site.name}</h2>
-            {site.address ? <p className="text-muted text-sm">{site.address}</p> : null}
-          </div>
-          <p className="text-muted text-sm">
-            Local time {fmtTime(now.toISOString(), tz)} {zoneAbbreviation(tz, now)}
-          </p>
-        </div>
-        <RightNow current={current} next={next} tz={tz} />
-      </section>
+  const nowIso = now.toISOString();
 
-      <Section title="Today’s shifts">
+  return (
+    <article className="panel overflow-hidden">
+      <header className="bg-navy px-5 pt-6 pb-6 text-white sm:px-8 sm:pt-8 sm:pb-7">
+        <h1 className="text-2xl leading-tight font-semibold tracking-tight text-balance sm:text-3xl">
+          {site.name}
+        </h1>
+        {site.address ? <p className="mt-1.5 text-sm text-white/70">{site.address}</p> : null}
+        <RightNow current={current} next={next} tz={tz} />
+      </header>
+
+      <Section title="Today’s shifts" note={fmtDay(nowIso, tz)}>
         {todays.length === 0 ? (
           <Empty>No shifts today.</Empty>
         ) : (
@@ -177,14 +170,22 @@ async function SiteView({ site }: { site: PortalSite }) {
             {todays.map((s) => {
               const state = shiftState(s, now);
               const detail = shiftDetail(s, tz, now);
+              const day = fmtDay(s.starts_at, tz);
               return (
-                <li key={s.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-3">
-                  <span className="w-44 shrink-0 text-sm tabular-nums">
-                    {fmtShiftTimes(s.starts_at, s.ends_at, tz)}
-                  </span>
-                  <span className="min-w-0 flex-1 font-medium">{s.officer_name}</span>
-                  <Badge tone={state.tone}>{state.label}</Badge>
-                  {detail ? <span className="text-muted w-full text-sm">{detail}</span> : null}
+                <li key={s.id} className={ROW}>
+                  <When
+                    main={fmtTime(s.starts_at, tz)}
+                    sub={`to ${fmtTime(s.ends_at, tz)}`}
+                    // A night shift that began yesterday says so.
+                    day={day === fmtDay(nowIso, tz) ? undefined : day}
+                  />
+                  <div className="flex min-w-0 flex-1 flex-col gap-x-6 gap-y-1 sm:flex-row sm:justify-between">
+                    <div className="min-w-0">
+                      <p className="font-medium">{s.officer_name}</p>
+                      {detail ? <p className="text-muted text-sm">{detail}</p> : null}
+                    </div>
+                    <Status tone={state.tone}>{state.label}</Status>
+                  </div>
                 </li>
               );
             })}
@@ -194,7 +195,8 @@ async function SiteView({ site }: { site: PortalSite }) {
 
       <Section
         title="Incident reports"
-        note={`Last ${INCIDENT_DAYS} days. Reports appear here once Deltacon has reviewed them.`}
+        note={`Last ${INCIDENT_DAYS} days`}
+        about="Each report appears here once Deltacon has reviewed it."
       >
         {incidents.error ? (
           <ErrorText>{loadFailed('incident reports', incidents.error)}</ErrorText>
@@ -203,19 +205,20 @@ async function SiteView({ site }: { site: PortalSite }) {
         ) : (
           <ul className="divide-line divide-y">
             {incidents.data.map((i) => (
-              <Row key={i.id} href={`/incidents/${i.id}`}>
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-medium">{incidentCategoryLabel(i.category)}</span>
-                  <SeverityBadge severity={i.severity as IncidentSeverity} />
-                </div>
-                <p className="text-muted text-sm">
-                  {fmtDay(i.occurred_at, tz)} at {fmtTime(i.occurred_at, tz)}
-                  {i.photo_count > 0
-                    ? ` · ${i.photo_count} photo${i.photo_count === 1 ? '' : 's'}`
-                    : ''}
+              <LinkRow
+                key={i.id}
+                href={`/incidents/${i.id}`}
+                when={<When main={fmtDay(i.occurred_at, tz)} sub={fmtTime(i.occurred_at, tz)} />}
+              >
+                <p className="font-medium">{incidentCategoryLabel(i.category)}</p>
+                <p className="mt-0.5 line-clamp-2 text-sm leading-6">{i.summary}</p>
+                <p className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1">
+                  <Severity severity={i.severity as IncidentSeverity} />
+                  {i.photo_count > 0 ? (
+                    <span className="text-muted text-sm">{count(i.photo_count, 'photo')}</span>
+                  ) : null}
                 </p>
-                <p className="line-clamp-2 text-sm">{i.summary}</p>
-              </Row>
+              </LinkRow>
             ))}
           </ul>
         )}
@@ -223,7 +226,8 @@ async function SiteView({ site }: { site: PortalSite }) {
 
       <Section
         title="Activity logs"
-        note={`Last ${ACTIVITY_DAYS} days: what the officers recorded during each shift.`}
+        note={`Last ${ACTIVITY_DAYS} days`}
+        about="What the officers recorded during each shift."
       >
         {reports.error ? (
           <ErrorText>{loadFailed('activity logs', reports.error)}</ErrorText>
@@ -232,94 +236,163 @@ async function SiteView({ site }: { site: PortalSite }) {
         ) : (
           <ul className="divide-line divide-y">
             {reports.data.map((r) => (
-              <Row key={r.id} href={`/activity/${r.id}`}>
-                <span className="font-medium">
-                  {fmtDay(r.shift_starts_at, tz)} · {r.officer_name}
-                </span>
+              <LinkRow
+                key={r.id}
+                href={`/activity/${r.id}`}
+                when={<When main={fmtDay(r.shift_starts_at, tz)} />}
+              >
+                <p className="font-medium">{r.officer_name}</p>
                 <p className="text-muted text-sm">
-                  {fmtShiftTimes(r.shift_starts_at, r.shift_ends_at, tz)} ·{' '}
-                  {r.entry_count === 1 ? '1 entry' : `${r.entry_count} entries`}
-                  {r.photo_count > 0
-                    ? `, ${r.photo_count} photo${r.photo_count === 1 ? '' : 's'}`
-                    : ''}
+                  {fmtShiftTimes(r.shift_starts_at, r.shift_ends_at, tz)}
                 </p>
-              </Row>
+                <p className="text-muted text-sm">
+                  {count(r.entry_count, 'entry', 'entries')}
+                  {r.photo_count > 0 ? `, ${count(r.photo_count, 'photo')}` : ''}
+                </p>
+              </LinkRow>
             ))}
           </ul>
         )}
       </Section>
-    </>
+
+      <p className="border-line text-muted border-t px-5 py-4 text-sm sm:px-8">
+        Updated {fmtTime(nowIso, tz)} {zoneAbbreviation(tz, now)}, local time at the site. This page
+        refreshes every minute.
+      </p>
+    </article>
   );
 }
 
+/** Who is at the site at this moment: the first thing a client wants to know. */
 function RightNow({ current, next, tz }: { current: Shift[]; next?: Shift; tz: string }) {
   return (
-    <div className="bg-surface-2 rounded-2xl p-4">
-      <p className="text-muted mb-2 text-xs font-semibold tracking-wider uppercase">Right now</p>
+    <div className="mt-6 border-t border-white/15 pt-5">
+      <h2 className="text-sm text-white/70">Right now</h2>
       {current.length === 0 ? (
-        <div>
-          <p className="font-medium">No officer is scheduled at this moment.</p>
+        <>
+          <p className="mt-1 text-lg font-medium">No officer is scheduled at this moment.</p>
           {next ? (
-            <p className="text-muted text-sm">
+            <p className="mt-0.5 text-sm text-white/70">
               Next: {next.officer_name}, {fmtDay(next.starts_at, tz)} at{' '}
               {fmtTime(next.starts_at, tz)}
             </p>
           ) : null}
-        </div>
+        </>
       ) : (
-        <ul className="flex flex-col gap-3">
-          {current.map((s) => (
-            <li key={s.id} className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              {s.status === 'in_progress' ? (
-                <>
-                  <span aria-hidden="true" className="size-2.5 rounded-full bg-emerald-500" />
-                  <span className="font-semibold">{s.officer_name} is on duty</span>
-                  <span className="text-muted text-sm">
-                    since {fmtTime(s.clock_in_at ?? s.starts_at, tz)}, until{' '}
-                    {fmtTime(s.ends_at, tz)}
-                  </span>
-                </>
-              ) : (
-                <>
-                  <span aria-hidden="true" className="size-2.5 rounded-full bg-amber-500" />
-                  <span className="font-semibold">{s.officer_name} has not clocked in yet</span>
-                  <span className="text-muted text-sm">
-                    The shift started at {fmtTime(s.starts_at, tz)}.
-                  </span>
-                </>
-              )}
-            </li>
-          ))}
+        <ul className="mt-2 grid gap-x-8 gap-y-4 sm:grid-cols-2">
+          {current.map((s) => {
+            const here = s.status === 'in_progress';
+            return (
+              <li key={s.id} className="flex gap-3">
+                <span
+                  aria-hidden="true"
+                  className={`mt-2.5 size-2 shrink-0 rounded-full ${here ? 'bg-emerald-400' : 'bg-amber-400'}`}
+                />
+                <div className="min-w-0">
+                  <p className="text-lg font-medium">{s.officer_name}</p>
+                  <p className={`text-sm ${here ? 'text-white/70' : 'text-amber-200'}`}>
+                    {here
+                      ? `On duty since ${fmtTime(s.clock_in_at ?? s.starts_at, tz)}, until ${fmtTime(s.ends_at, tz)}`
+                      : `Due at ${fmtTime(s.starts_at, tz)}, not clocked in yet`}
+                  </p>
+                </div>
+              </li>
+            );
+          })}
         </ul>
       )}
     </div>
   );
 }
 
-function Section({ title, note, children }: { title: string; note?: string; children: ReactNode }) {
+function Section({
+  title,
+  note,
+  about,
+  children,
+}: {
+  title: string;
+  /** The period covered, opposite the title. */
+  note: string;
+  about?: string;
+  children: ReactNode;
+}) {
   return (
-    <section className="panel p-5 sm:p-6">
-      <h2 className="text-lg font-semibold">{title}</h2>
-      {note ? <p className="text-muted text-sm">{note}</p> : null}
-      <div className="mt-3">{children}</div>
+    <section className="border-line px-5 pt-7 pb-4 not-first-of-type:border-t sm:px-8">
+      <div className="flex items-baseline justify-between gap-4">
+        <h2 className="text-lg font-semibold tracking-tight">{title}</h2>
+        <p className="text-muted shrink-0 text-sm">{note}</p>
+      </div>
+      {about ? <p className="text-muted text-sm">{about}</p> : null}
+      <div className="mt-2">{children}</div>
     </section>
   );
 }
 
-function Row({ href, children }: { href: string; children: ReactNode }) {
+const ROW = 'flex gap-4 py-4 sm:gap-6';
+
+/** The date or time column every list shares. */
+function When({ day, main, sub }: { day?: string; main: string; sub?: string }) {
+  return (
+    <div className="w-22 shrink-0 text-sm leading-6 tabular-nums">
+      {day ? <p className="text-muted">{day}</p> : null}
+      <p>{main}</p>
+      {sub ? <p className="text-muted">{sub}</p> : null}
+    </div>
+  );
+}
+
+function LinkRow({ href, when, children }: { href: string; when: ReactNode; children: ReactNode }) {
   return (
     <li>
       <Link
         href={href}
-        className="hover:bg-surface-2 -mx-2 flex items-center gap-3 rounded-xl px-2 py-3 transition-colors"
+        className={`${ROW} group hover:bg-surface-2 focus-visible:outline-gold -mx-5 px-5 transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 sm:-mx-8 sm:px-8`}
       >
-        <div className="flex min-w-0 flex-1 flex-col gap-0.5">{children}</div>
-        <ChevronRightIcon className="text-muted size-5 shrink-0" />
+        {when}
+        <div className="min-w-0 flex-1">{children}</div>
+        <ChevronRightIcon className="text-muted group-hover:text-fg mt-1 size-4 shrink-0" />
       </Link>
     </li>
   );
 }
 
+const DOT: Record<BadgeTone, string> = {
+  neutral: 'bg-slate-400',
+  good: 'bg-emerald-600 dark:bg-emerald-400',
+  warn: 'bg-amber-500',
+  bad: 'bg-red-600 dark:bg-red-400',
+};
+
+/** A status in plain words; the dot only repeats what the words say. */
+function Status({ tone, children }: { tone: BadgeTone; children: ReactNode }) {
+  return (
+    <span className="inline-flex shrink-0 items-center gap-2 self-start text-sm leading-6">
+      <span aria-hidden="true" className={`size-2 rounded-full ${DOT[tone]}`} />
+      {children}
+    </span>
+  );
+}
+
+const SEVERITY_TONE: Record<IncidentSeverity, BadgeTone> = {
+  low: 'neutral',
+  medium: 'warn',
+  high: 'bad',
+  critical: 'bad',
+};
+
+function Severity({ severity }: { severity: IncidentSeverity }) {
+  return (
+    <Status tone={SEVERITY_TONE[severity] ?? 'neutral'}>
+      {INCIDENT_SEVERITY_LABELS[severity] ?? severity} severity
+    </Status>
+  );
+}
+
 function Empty({ children }: { children: ReactNode }) {
-  return <p className="text-muted py-2 text-sm">{children}</p>;
+  return <p className="text-muted py-3">{children}</p>;
+}
+
+function count(n: number, one: string, many = `${one}s`): string {
+  return `${n} ${n === 1 ? one : many}`;
 }

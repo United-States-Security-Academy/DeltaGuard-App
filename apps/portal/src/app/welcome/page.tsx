@@ -38,9 +38,7 @@ export default function WelcomePage() {
         <div className="flex flex-col items-start gap-7">
           <h1 className="animate-rise text-4xl leading-[1.05] font-bold tracking-tight [animation-delay:80ms] sm:text-6xl">
             Your sites, protected.
-            <span className="from-gold mt-1 block bg-gradient-to-r via-[#f1dc9f] to-[#b8923f] bg-clip-text text-transparent">
-              And always in view.
-            </span>
+            <span className="text-gold mt-1 block">And always in view.</span>
           </h1>
           <p className="animate-rise max-w-xl text-lg leading-8 text-white/65 [animation-delay:160ms]">
             See who is on duty right now, today’s shifts, incident reports and the officers’
@@ -49,10 +47,9 @@ export default function WelcomePage() {
           <div className="animate-rise flex flex-wrap items-center gap-3 [animation-delay:240ms]">
             <Link
               href="/login"
-              className="bg-gold text-ink group flex items-center gap-2 rounded-full px-7 py-3.5 text-base font-semibold shadow-[0_10px_40px_-10px_rgba(214,181,98,0.7)] transition-transform hover:-translate-y-0.5"
+              className="bg-gold text-ink rounded-full px-7 py-3.5 text-base font-semibold transition-transform hover:-translate-y-0.5"
             >
               Sign in to your portal
-              <ArrowIcon className="size-4 transition-transform group-hover:translate-x-0.5" />
             </Link>
             <a
               href="#how"
@@ -157,8 +154,7 @@ export default function WelcomePage() {
 
       {/* Closing call */}
       <section className="relative mx-auto w-full max-w-6xl px-5 pb-20 sm:px-8">
-        <div className="border-gold/20 from-navy relative overflow-hidden rounded-[2rem] border bg-gradient-to-br to-[#0a1628] px-6 py-14 text-center sm:px-12">
-          <div className="bg-gold/15 pointer-events-none absolute -top-24 left-1/2 size-72 -translate-x-1/2 rounded-full blur-3xl" />
+        <div className="border-gold/20 bg-navy rounded-[2rem] border px-6 py-14 text-center sm:px-12">
           <h2 className="relative text-3xl font-bold tracking-tight sm:text-4xl">
             Peace of mind, one sign-in away.
           </h2>
@@ -168,10 +164,9 @@ export default function WelcomePage() {
           </p>
           <Link
             href="/login"
-            className="bg-gold text-ink relative mt-8 inline-flex items-center gap-2 rounded-full px-7 py-3.5 font-semibold transition-transform hover:-translate-y-0.5"
+            className="bg-gold text-ink relative mt-8 inline-block rounded-full px-7 py-3.5 font-semibold transition-transform hover:-translate-y-0.5"
           >
             Sign in
-            <ArrowIcon className="size-4" />
           </Link>
         </div>
       </section>
@@ -189,12 +184,10 @@ export default function WelcomePage() {
 // Pieces
 // ---------------------------------------------------------------------------
 
-/** Navy glow, a faint grid and a slow radar sweep behind the hero. */
+/** A slow radar sweep behind the hero, on a plain ink page. */
 function Backdrop() {
   return (
     <div aria-hidden className="pointer-events-none absolute inset-0 -z-10">
-      <div className="absolute -top-40 left-1/2 h-[42rem] w-[70rem] -translate-x-1/2 rounded-full bg-[radial-gradient(closest-side,rgba(16,33,58,0.95),transparent)]" />
-      <div className="absolute inset-0 bg-[linear-gradient(rgba(255,255,255,0.04)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.04)_1px,transparent_1px)] [mask-image:radial-gradient(ellipse_at_top,black_20%,transparent_70%)] bg-[size:56px_56px]" />
       <div className="absolute top-24 right-[-12rem] size-[46rem] rounded-full border border-white/5 max-lg:hidden">
         <div className="absolute inset-[18%] rounded-full border border-white/5" />
         <div className="absolute inset-[36%] rounded-full border border-white/5" />
@@ -314,10 +307,8 @@ function Feature({ icon, title, text }: { icon: ReactNode; title: string; text: 
 function Step({ n, title, text }: { n: string; title: string; text: string }) {
   return (
     <li className="flex flex-col gap-3">
-      <span className="from-gold bg-gradient-to-b to-transparent bg-clip-text text-5xl font-bold text-transparent tabular-nums">
-        {n}
-      </span>
-      <div className="from-gold/60 h-px w-16 bg-gradient-to-r to-transparent" />
+      <span className="text-gold text-5xl font-bold tabular-nums">{n}</span>
+      <div className="bg-gold/40 h-px w-16" />
       <p className="text-lg font-semibold">{title}</p>
       <p className="text-sm leading-6 text-white/55">{text}</p>
     </li>
@@ -348,13 +339,6 @@ function Svg({ className = 'size-5', children }: { className?: string; children:
     >
       {children}
     </svg>
-  );
-}
-function ArrowIcon({ className }: { className?: string }) {
-  return (
-    <Svg className={className}>
-      <path d="M5 12h14M13 6l6 6-6 6" />
-    </Svg>
   );
 }
 function CheckIcon({ className }: { className?: string }) {
