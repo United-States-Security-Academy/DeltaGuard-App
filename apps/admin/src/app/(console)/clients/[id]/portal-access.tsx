@@ -11,8 +11,8 @@ import { InviteClientUserForm } from '../invite-client-user-form';
 
 /**
  * Admins only: the client's portal logins (phase 24b). Each sees this client's
- * sites only: shifts, approved incident reports, activity logs, site
- * instructions and hours. Password sign-in, no authenticator app.
+ * sites only: who is on duty, today's shifts, approved incident reports and
+ * activity logs. Password sign-in, no authenticator app.
  */
 export async function PortalAccess({ clientId }: { clientId: string }) {
   await requireAdmin();
@@ -45,9 +45,10 @@ export async function PortalAccess({ clientId }: { clientId: string }) {
     <Card title="Client portal access">
       <div className="flex flex-col gap-5">
         <p className="text-sm text-muted">
-          People from this client can sign in to the client portal (same web address as this
-          console) to see their own sites only: who is on duty, the schedule, approved incident
-          reports, activity logs, site instructions and hours. They never see other clients.
+          People from this client can sign in to the client portal, a separate website, to see their
+          own sites only: who is on duty, today’s shifts, approved incident reports (last 30 days)
+          and activity logs (last 7 days). Their invite email has the link. They never see other
+          clients.
         </p>
 
         {data.length === 0 ? (

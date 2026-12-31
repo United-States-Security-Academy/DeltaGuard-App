@@ -145,6 +145,7 @@ const navItems = cache(
       { href: '/clients', label: 'Clients', icon: 'clients' },
       { href: '/sites', label: 'Sites', icon: 'sites' },
       { href: '/incidents', label: 'Incidents', icon: 'incidents', badge: waiting.count ?? 0 },
+      { href: '/activity', label: 'Activity logs', icon: 'activity' },
       { href: '/forms', label: 'Forms', icon: 'forms', badge: formsWaiting.count ?? 0 },
       { href: '/training', label: 'Training', icon: 'training' },
       { href: '/timesheets', label: 'Timesheets', icon: 'timesheets' },

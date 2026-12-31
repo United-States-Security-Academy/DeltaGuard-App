@@ -95,6 +95,13 @@ export const IncidentsIcon = (p: IconProps) => (
   </Icon>
 );
 
+export const ActivityIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M9 6h12M9 12h12M9 18h12" />
+    <path d="M4 6h.01M4 12h.01M4 18h.01" />
+  </Icon>
+);
+
 export const FormsIcon = (p: IconProps) => (
   <Icon {...p}>
     <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />

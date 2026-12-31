@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
 import {
+  ActivityIcon,
   AuditIcon,
   CalendarIcon,
   ClientsIcon,
@@ -30,6 +31,7 @@ const ICONS = {
   clients: ClientsIcon,
   sites: SitesIcon,
   incidents: IncidentsIcon,
+  activity: ActivityIcon,
   forms: FormsIcon,
   training: TrainingIcon,
   timesheets: TimesheetsIcon,

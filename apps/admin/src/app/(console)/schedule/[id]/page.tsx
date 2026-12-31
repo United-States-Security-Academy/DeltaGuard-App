@@ -47,7 +47,7 @@ async function ShiftContent({ params, searchParams }: Props) {
   const view = viewSchema.parse((await searchParams).view);
 
   const supabase = await createClient();
-  const [shiftResult, events, companyZone] = await Promise.all([
+  const [shiftResult, events, log, companyZone] = await Promise.all([
     supabase
       .from('shifts')
       .select(
@@ -60,6 +60,11 @@ async function ShiftContent({ params, searchParams }: Props) {
       .select('id, type, recorded_at, flags, accepted, latitude, distance_from_site_m, accuracy_m')
       .eq('shift_id', id.data.id)
       .order('recorded_at'),
+    supabase
+      .from('daily_activity_reports')
+      .select('id, dar_entries(count)')
+      .eq('shift_id', id.data.id)
+      .maybeSingle(),
     getTimeZone(supabase),
   ]);
   if (shiftResult.error) {
@@ -211,6 +216,18 @@ async function ShiftContent({ params, searchParams }: Props) {
               </tr>
             ))}
           </Table>
+        )}
+      </Card>
+
+      <Card title="Activity log">
+        {log.error ? (
+          <ErrorText>{loadFailed('the activity log', log.error)}</ErrorText>
+        ) : log.data ? (
+          <Link href={`/activity/${log.data.id}`} className="text-sm font-medium hover:underline">
+            Open the log (entries: {log.data.dar_entries[0]?.count ?? 0}) →
+          </Link>
+        ) : (
+          <EmptyState>No log yet. It starts when the officer clocks in.</EmptyState>
         )}
       </Card>
 

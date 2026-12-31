@@ -227,7 +227,7 @@ export async function loadFormOptions(supabase: Supabase) {
       .eq('role', 'officer')
       .eq('employment_status', 'active')
       .order('full_name'),
-    supabase.from('site_assignments').select('site_id, officer_id'),
+    supabase.from('site_assignments').select('site_id, officer_id, profiles(role)'),
   ]);
   const companyZone = await getTimeZone(supabase);
   for (const { error } of [sites, officers, assignments]) {
@@ -237,7 +237,10 @@ export async function loadFormOptions(supabase: Supabase) {
     throw new Error('Could not load sites and officers');
 
   const bySite: Record<string, string[]> = {};
-  for (const a of assignments.data) (bySite[a.site_id] ??= []).push(a.officer_id);
+  for (const a of assignments.data) {
+    // Linked supervisors manage the site but aren't scheduled there.
+    if (a.profiles?.role === 'officer') (bySite[a.site_id] ??= []).push(a.officer_id);
+  }
 
   return {
     sites: sites.data.map((s) => ({
