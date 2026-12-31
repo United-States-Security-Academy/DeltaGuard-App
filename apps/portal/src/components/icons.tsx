@@ -37,12 +37,6 @@ export const EyeOffIcon = (p: IconProps) => (
   </Icon>
 );
 
-export const SignOutIcon = (p: IconProps) => (
-  <Icon {...p}>
-    <path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l4-4-4-4M14 12H4" />
-  </Icon>
-);
-
 export const ChevronRightIcon = (p: IconProps) => (
   <Icon {...p}>
     <path d="M9 6l6 6-6 6" />

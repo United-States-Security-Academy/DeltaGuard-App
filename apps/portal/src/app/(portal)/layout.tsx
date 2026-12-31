@@ -3,7 +3,6 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { Suspense } from 'react';
 
-import { SignOutIcon } from '@/components/icons';
 import { LegalLinks } from '@/components/legal';
 import { requireClient } from '@/lib/auth';
 
@@ -25,10 +24,9 @@ export default function PortalLayout({ children }: LayoutProps<'/'>) {
         <form action={signOut}>
           <button
             type="submit"
-            className="bg-surface-2 text-muted hover:text-fg flex items-center gap-2 rounded-full px-3 py-2 text-sm"
+            className="bg-surface-2 text-muted hover:text-fg shrink-0 rounded-full px-4 py-2 text-sm"
           >
-            <SignOutIcon className="size-4" />
-            <span className="hidden sm:inline">Sign out</span>
+            Sign out
           </button>
         </form>
       </header>
